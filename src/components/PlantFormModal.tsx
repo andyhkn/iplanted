@@ -20,6 +20,7 @@ import DateTimePicker, {
 import type { PlantCandidate, PlantRecord } from '../domain/plant';
 import { hasIdentificationField } from '../domain/validation';
 import { formatLocalDate, parseLocalDate, todayLocalDate } from '../utils/dates';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 import { COMMON_SPECIES, ORCHARD_CATEGORIES } from '../domain/taxonomy';
 import SearchablePicker from './SearchablePicker';
 
@@ -64,6 +65,7 @@ function positionText(
 export default function PlantFormModal(props: PlantFormModalProps) {
   const { mode, candidate, plant, onClose, onSave } = props;
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
 
   const [category, setCategory] = useState<string | null>(
     plant?.category ?? null,
@@ -194,7 +196,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
           {plantedDate !== null ? plantedDate : 'Unknown'}
         </Text>
 
-        <View style={styles.row}>
+        <View style={[styles.row, { marginBottom: insets.bottom + 14 }]}>
           <Pressable
             accessibilityRole="button"
             onPress={() => setPlantedDate(todayLocalDate())}
@@ -239,7 +241,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
   return (
     <Modal
       visible
-      animationType="slide"
+      animationType={reduceMotion ? 'none' : 'slide'}
       presentationStyle="fullScreen"
       onRequestClose={requestClose}
     >
@@ -346,6 +348,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                     setError(null);
                   }}
                   placeholder="For example: Braeburn"
+                  accessibilityLabel="Variety"
                   autoCapitalize="words"
                   autoCorrect={false}
                   editable={!saving}
@@ -424,6 +427,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                       value={rootstock}
                       onChangeText={setRootstock}
                       placeholder="For example: M9"
+                      accessibilityLabel="Rootstock"
                       autoCapitalize="words"
                       autoCorrect={false}
                       editable={!saving}
@@ -435,6 +439,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                       value={pollination}
                       onChangeText={setPollination}
                       placeholder="For example: Granny Smith"
+                      accessibilityLabel="Pollination"
                       autoCapitalize="words"
                       autoCorrect={false}
                       editable={!saving}
@@ -446,6 +451,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                       value={notes}
                       onChangeText={setNotes}
                       placeholder="Anything you want to remember"
+                      accessibilityLabel="Notes"
                       multiline
                       textAlignVertical="top"
                       editable={!saving}
@@ -455,7 +461,12 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                 ) : null}
               </ScrollView>
 
-              <View style={styles.footer}>
+              <View
+                style={[
+                  styles.footer,
+                  { paddingBottom: insets.bottom + 14 },
+                ]}
+              >
                 {error !== null ? <Text style={styles.error}>{error}</Text> : null}
                 <Pressable
                   accessibilityRole="button"

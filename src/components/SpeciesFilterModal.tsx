@@ -8,6 +8,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useReduceMotion } from '../hooks/useReduceMotion';
+
 export interface SpeciesFilterModalProps {
   options: string[];
   activeSpecies: string | null;
@@ -27,11 +29,12 @@ export default function SpeciesFilterModal(props: SpeciesFilterModalProps) {
     onClose,
   } = props;
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
 
   return (
     <Modal
       visible
-      animationType="slide"
+      animationType={reduceMotion ? 'none' : 'slide'}
       presentationStyle="fullScreen"
       onRequestClose={onClose}
     >

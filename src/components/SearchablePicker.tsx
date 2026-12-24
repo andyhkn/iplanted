@@ -7,6 +7,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export interface SearchablePickerProps {
   title: string;
@@ -18,6 +19,7 @@ export interface SearchablePickerProps {
 
 export default function SearchablePicker(props: SearchablePickerProps) {
   const { title, value, options, onSelect, onClose } = props;
+  const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [customMode, setCustomMode] = useState(false);
   const [customText, setCustomText] = useState('');
@@ -56,6 +58,7 @@ export default function SearchablePicker(props: SearchablePickerProps) {
           value={customText}
           onChangeText={setCustomText}
           placeholder="Type your own name"
+          accessibilityLabel={`Own ${title.toLowerCase()} name`}
           autoFocus
           autoCapitalize="words"
           autoCorrect={false}
@@ -99,6 +102,7 @@ export default function SearchablePicker(props: SearchablePickerProps) {
         value={query}
         onChangeText={setQuery}
         placeholder={`Search ${title.toLowerCase()}`}
+        accessibilityLabel={`Search ${title.toLowerCase()}`}
         autoCapitalize="none"
         autoCorrect={false}
         style={styles.input}
@@ -106,7 +110,10 @@ export default function SearchablePicker(props: SearchablePickerProps) {
 
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[
+          styles.list,
+          { paddingBottom: insets.bottom + 30 },
+        ]}
       >
         {filtered.map((option) => {
           const selected = option === value;

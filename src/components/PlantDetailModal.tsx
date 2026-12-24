@@ -9,6 +9,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getDisplayLabel, type PlantRecord } from '../domain/plant';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 
 export interface PlantDetailModalProps {
   plant: PlantRecord | null;
@@ -30,11 +31,12 @@ function Field({ label, value }: { label: string; value: string }) {
 export default function PlantDetailModal(props: PlantDetailModalProps) {
   const { plant, onClose, onEdit, onAdjustLocation, onDelete } = props;
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
 
   return (
     <Modal
       visible={plant !== null}
-      animationType="slide"
+      animationType={reduceMotion ? 'none' : 'slide'}
       presentationStyle="fullScreen"
       onRequestClose={onClose}
     >

@@ -12,6 +12,7 @@ import {
   type Coordinates,
   type PlantRecord,
 } from '../domain/plant';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 
 export type { Coordinates };
 
@@ -51,6 +52,7 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
     } = props;
 
     const mapRef = useRef<MapView | null>(null);
+    const reduceMotion = useReduceMotion();
 
     // Build the first camera once. A changing key or region would remount the map.
     const [initialRegion] = useState<Region>(() => ({
@@ -64,11 +66,11 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
         centerOn(coords: Coordinates, zoom: 'orchard' | 'overview' = 'orchard') {
           mapRef.current?.animateToRegion(
             { ...coords, ...DELTAS[zoom] },
-            350,
+            reduceMotion ? 0 : 350,
           );
         },
       }),
-      [],
+      [reduceMotion],
     );
 
     const handleMapPress = (event: MapPressEvent) => {

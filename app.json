@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "iPlanted",
+    "slug": "iplanted",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "nz.placeholder.iPlanted",
+      "deploymentTarget": "18.0",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "iPlanted uses your location to put a plant pin at your current spot. You can also place pins by tapping the map.",
+          "locationAlwaysPermission": false,
+          "locationAlwaysAndWhenInUsePermission": false
+        }
+      ]
+    ]
+  }
+}

@@ -106,12 +106,22 @@ function validatePlantedDate(value: string | null | undefined): string | null {
   return normalized;
 }
 
+export function hasIdentificationField(
+  category: string | null | undefined,
+  speciesCommon: string | null | undefined,
+  variety: string | null | undefined,
+): boolean {
+  return [category, speciesCommon, variety].some(
+    (value) => typeof value === 'string' && value.trim().length > 0,
+  );
+}
+
 export function validatePlantIdFields(
   category: string | null,
   speciesCommon: string | null,
   variety: string | null,
 ): void {
-  if (!category && !speciesCommon && !variety) {
+  if (!hasIdentificationField(category, speciesCommon, variety)) {
     throw new ValidationError(
       'category',
       'Enter at least one of category, common species, or variety.',

@@ -5,6 +5,7 @@ const {
   getDisplayLabel,
 } = require('../.test-build/src/domain/plant.js');
 const {
+  hasIdentificationField,
   normalizeText,
   validateLocationInput,
   validatePlantInput,
@@ -44,6 +45,15 @@ test('each identification field can stand alone', () => {
   const variety = validatePlantInput({ ...base, variety: 'Braeburn' });
   assert.equal(variety.category, null);
   assert.equal(variety.species_common, null);
+});
+
+test('identification field check trims spaces and unicode whitespace', () => {
+  assert.equal(hasIdentificationField('Fruit tree', null, null), true);
+  assert.equal(hasIdentificationField(null, ' Apple ', null), true);
+  assert.equal(hasIdentificationField(null, null, 'Braeburn'), true);
+  assert.equal(hasIdentificationField(' ', '\t', '\n'), false);
+  assert.equal(hasIdentificationField('\u00a0', '\u3000', ''), false);
+  assert.equal(hasIdentificationField(undefined, undefined, undefined), false);
 });
 
 test('all three identification fields may be empty text and fail', () => {

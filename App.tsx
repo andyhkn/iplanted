@@ -16,10 +16,13 @@ import OrchardMap, {
 } from './src/components/iPlanted';
 import PlacementControls from './src/components/PlacementControls';
 import PlantDetailModal from './src/components/PlantDetailModal';
-import PlantFormModal from './src/components/PlantFormModal';
-import type {
-  PlantCandidate,
-  PlantRecord,
+import PlantFormModal, {
+  type PlantFormValues,
+} from './src/components/PlantFormModal';
+import {
+  getDisplayLabel,
+  type PlantCandidate,
+  type PlantRecord,
 } from './src/domain/plant';
 import { openAppDatabase } from './src/db/database';
 import {
@@ -276,22 +279,47 @@ function OrchardScreen({
     setUi({ kind: 'placing', candidate: ui.candidate });
   }
 
-  async function handleCreatePlant(variety: string) {
-    if (ui.kind !== 'creating') {
-      throw new Error('The create form is not open.');
+  async function refreshPlants() {
+    setPlants(await repository.getAllPlants());
+  }
+
+  async function handleSavePlant(values: PlantFormValues) {
+    const active = ui;
+
+    if (active.kind === 'creating') {
+      const candidate = active.candidate;
+      await repository.createPlant({
+        ...values,
+        latitude: candidate.latitude,
+        longitude: candidate.longitude,
+        location_source: candidate.location_source,
+        accuracy_m: candidate.accuracy_m,
+      });
+      await refreshPlants();
+      setUi({ kind: 'idle' });
+      setNotice('Plant saved.');
+      return;
     }
-    const candidate = ui.candidate;
-    await repository.createPlant({
-      variety,
-      latitude: candidate.latitude,
-      longitude: candidate.longitude,
-      location_source: candidate.location_source,
-      accuracy_m: candidate.accuracy_m,
-    });
-    const nextPlants = await repository.getAllPlants();
-    setPlants(nextPlants);
-    setUi({ kind: 'idle' });
-    setNotice('Plant saved.');
+
+    if (active.kind === 'editing') {
+      const plant = plants.find((item) => item.id === active.plantId);
+      if (!plant) {
+        throw new Error('This plant is no longer in the list.');
+      }
+      await repository.updatePlant(active.plantId, {
+        ...values,
+        latitude: plant.latitude,
+        longitude: plant.longitude,
+        location_source: plant.location_source,
+        accuracy_m: plant.accuracy_m,
+      });
+      await refreshPlants();
+      setUi({ kind: 'viewing', plantId: active.plantId });
+      setNotice('Plant updated.');
+      return;
+    }
+
+    throw new Error('No plant form is open.');
   }
 
   function handleMarkerPress(plantId: string) {
@@ -301,6 +329,49 @@ function OrchardScreen({
 
   function handleCloseDetail() {
     setUi({ kind: 'idle' });
+  }
+
+  function handleEditPlant(plantId: string) {
+    setUi({ kind: 'editing', plantId });
+  }
+
+  function handleCancelEdit() {
+    if (ui.kind !== 'editing') {
+      return;
+    }
+    setUi({ kind: 'viewing', plantId: ui.plantId });
+  }
+
+  function handleDeletePlant(plant: PlantRecord) {
+    Alert.alert(
+      'Delete this plant?',
+      `"${getDisplayLabel(plant)}" will be permanently removed. This cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            void deletePlant(plant.id);
+          },
+        },
+      ],
+    );
+  }
+
+  async function deletePlant(plantId: string) {
+    try {
+      await repository.deletePlant(plantId);
+      await refreshPlants();
+      setUi({ kind: 'idle' });
+      setNotice('Plant deleted.');
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : 'Could not delete this plant. Try again.',
+      );
+    }
   }
 
   function handleAdjustLocation(plantId: string) {
@@ -375,6 +446,11 @@ function OrchardScreen({
       ? (plants.find((item) => item.id === ui.plantId) ?? null)
       : null;
 
+  const editingPlant =
+    ui.kind === 'editing'
+      ? (plants.find((item) => item.id === ui.plantId) ?? null)
+      : null;
+
   return (
     <View style={styles.container}>
       <OrchardMap
@@ -426,11 +502,16 @@ function OrchardScreen({
         onSaveLocation={() => void handleSaveLocation()}
       />
 
-      {ui.kind === 'creating' ? (
+      {ui.kind === 'creating' ||
+      (ui.kind === 'editing' && editingPlant !== null) ? (
         <PlantFormModal
-          candidate={ui.candidate}
-          onBack={handleBackFromCreate}
-          onSave={handleCreatePlant}
+          mode={ui.kind === 'creating' ? 'create' : 'edit'}
+          candidate={ui.kind === 'creating' ? ui.candidate : null}
+          plant={ui.kind === 'editing' ? editingPlant : null}
+          onClose={
+            ui.kind === 'creating' ? handleBackFromCreate : handleCancelEdit
+          }
+          onSave={handleSavePlant}
         />
       ) : null}
 
@@ -438,7 +519,9 @@ function OrchardScreen({
         <PlantDetailModal
           plant={viewingPlant}
           onClose={handleCloseDetail}
+          onEdit={handleEditPlant}
           onAdjustLocation={handleAdjustLocation}
+          onDelete={handleDeletePlant}
         />
       ) : null}
 

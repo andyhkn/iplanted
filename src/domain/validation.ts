@@ -1,0 +1,177 @@
+import type {
+  LocationSource,
+  PlantInput,
+  PlantLocationInput,
+} from './plant';
+import { isValidLocalDate } from '../utils/dates';
+
+export class ValidationError extends Error {
+  readonly field: string;
+
+  constructor(field: string, message: string) {
+    super(message);
+    this.name = 'ValidationError';
+    this.field = field;
+  }
+}
+
+export interface NormalizedPlantInput {
+  category: string | null;
+  species_common: string | null;
+  variety: string | null;
+  planted_date: string | null;
+  latitude: number;
+  longitude: number;
+  accuracy_m: number | null;
+  location_source: LocationSource;
+  rootstock: string | null;
+  pollination: string | null;
+  notes: string | null;
+}
+
+export interface NormalizedLocationInput {
+  latitude: number;
+  longitude: number;
+  accuracy_m: number | null;
+  location_source: LocationSource;
+}
+
+/** Trim text and turn an empty result into null. */
+export function normalizeText(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export function normalizePlantId(id: string): string {
+  const trimmed = typeof id === 'string' ? id.trim() : '';
+  if (!trimmed) {
+    throw new ValidationError('id', 'Plant id is required.');
+  }
+  return trimmed;
+}
+
+function validateCoordinate(
+  value: number,
+  field: 'latitude' | 'longitude',
+): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new ValidationError(field, 'Enter a valid map position.');
+  }
+  if (field === 'latitude' && (value < -90 || value > 90)) {
+    throw new ValidationError(field, 'Latitude must be between -90 and 90.');
+  }
+  if (field === 'longitude' && (value < -180 || value > 180)) {
+    throw new ValidationError(field, 'Longitude must be between -180 and 180.');
+  }
+  return value;
+}
+
+function validateAccuracy(value: number | null | undefined): number | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    throw new ValidationError(
+      'accuracy_m',
+      'GPS accuracy must be zero or more metres.',
+    );
+  }
+  return value;
+}
+
+function validateLocationSource(value: LocationSource): LocationSource {
+  if (value !== 'gps' && value !== 'manual') {
+    throw new ValidationError(
+      'location_source',
+      'Location source must be GPS or manual.',
+    );
+  }
+  return value;
+}
+
+function validatePlantedDate(value: string | null | undefined): string | null {
+  const normalized = normalizeText(value);
+  if (normalized === null) {
+    return null;
+  }
+  if (!isValidLocalDate(normalized)) {
+    throw new ValidationError(
+      'planted_date',
+      'Enter a real calendar date in the form YYYY-MM-DD.',
+    );
+  }
+  return normalized;
+}
+
+export function validatePlantIdFields(
+  category: string | null,
+  speciesCommon: string | null,
+  variety: string | null,
+): void {
+  if (!category && !speciesCommon && !variety) {
+    throw new ValidationError(
+      'category',
+      'Enter at least one of category, common species, or variety.',
+    );
+  }
+}
+
+export function validatePlantInput(input: PlantInput): NormalizedPlantInput {
+  const category = normalizeText(input.category);
+  const speciesCommon = normalizeText(input.species_common);
+  const variety = normalizeText(input.variety);
+
+  validatePlantIdFields(category, speciesCommon, variety);
+
+  const latitude = validateCoordinate(input.latitude, 'latitude');
+  const longitude = validateCoordinate(input.longitude, 'longitude');
+  const accuracy = validateAccuracy(input.accuracy_m);
+  const locationSource = validateLocationSource(input.location_source);
+
+  if (locationSource === 'manual' && accuracy !== null) {
+    throw new ValidationError(
+      'accuracy_m',
+      'A manual map position cannot have GPS accuracy.',
+    );
+  }
+
+  return {
+    category,
+    species_common: speciesCommon,
+    variety,
+    planted_date: validatePlantedDate(input.planted_date),
+    latitude,
+    longitude,
+    accuracy_m: accuracy,
+    location_source: locationSource,
+    rootstock: normalizeText(input.rootstock),
+    pollination: normalizeText(input.pollination),
+    notes: normalizeText(input.notes),
+  };
+}
+
+export function validateLocationInput(
+  input: PlantLocationInput,
+): NormalizedLocationInput {
+  const latitude = validateCoordinate(input.latitude, 'latitude');
+  const longitude = validateCoordinate(input.longitude, 'longitude');
+  const accuracy = validateAccuracy(input.accuracy_m);
+  const source = validateLocationSource(input.location_source);
+
+  if (source === 'manual' && accuracy !== null) {
+    throw new ValidationError(
+      'accuracy_m',
+      'A manual map position cannot have GPS accuracy.',
+    );
+  }
+
+  return {
+    latitude,
+    longitude,
+    accuracy_m: accuracy,
+    location_source: source,
+  };
+}

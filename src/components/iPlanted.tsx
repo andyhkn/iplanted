@@ -7,7 +7,7 @@ import MapView, {
   type Region,
 } from 'react-native-maps';
 
-import type { PlantRecord } from '../domain/plant';
+import { getDisplayLabel, type PlantRecord } from '../domain/plant';
 
 export interface Coordinates {
   latitude: number;
@@ -34,17 +34,6 @@ const DELTAS = {
   orchard: { latitudeDelta: 0.001, longitudeDelta: 0.001 },
   overview: { latitudeDelta: 12, longitudeDelta: 12 },
 } as const;
-
-function displayLabel(plant: PlantRecord): string {
-  const values = [plant.variety, plant.species_common, plant.category];
-  for (const value of values) {
-    const trimmed = value?.trim();
-    if (trimmed) {
-      return trimmed;
-    }
-  }
-  return 'Unnamed plant';
-}
 
 const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
   function OrchardMap(props, ref) {
@@ -123,7 +112,7 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
                   latitude: plant.latitude,
                   longitude: plant.longitude,
                 }}
-                title={displayLabel(plant)}
+                title={getDisplayLabel(plant)}
                 pinColor={isAdjusting ? 'blue' : 'green'}
                 stopPropagation
                 onPress={(event: MarkerPressEvent) => {

@@ -1,5 +1,11 @@
-import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
@@ -8,6 +14,8 @@ import OrchardMap, {
   type OrchardMapHandle,
 } from './src/components/iPlanted';
 import type { PlantRecord } from './src/domain/plant';
+import { openAppDatabase, type AppDatabase } from './src/db/database';
+import { getSchemaVersion } from './src/db/migrations';
 
 const ORCHARD_CENTER: Coordinates = {
   latitude: -39.6395,
@@ -49,7 +57,60 @@ const POC_PLANTS: PlantRecord[] = [
   },
 ];
 
-function MapPreview() {
+type DatabaseState =
+  | { kind: 'loading' }
+  | { kind: 'ready'; version: number; check: string }
+  | { kind: 'error'; message: string };
+
+/**
+ * Temporary Phase 1 check: insert a row with an impossible position and
+ * confirm the SQLite CHECK rejects it. The row is removed in all cases.
+ * Remove this function once the owner has seen it pass on the phone.
+ */
+async function runDatabaseSelfCheck(db: AppDatabase): Promise<string> {
+  const timestamp = new Date().toISOString();
+  const id = 'startup-self-check';
+  try {
+    await db.runAsync(
+      `INSERT INTO plants (
+        id, latitude, longitude, location_source, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?)`,
+      [id, 999, 999, 'manual', timestamp, timestamp],
+    );
+    return 'FAIL - bad position was accepted';
+  } catch {
+    return 'PASS - bad position was rejected';
+  } finally {
+    await db.runAsync('DELETE FROM plants WHERE id = ?', [id]);
+  }
+}
+
+function LoadingScreen() {
+  return (
+    <View style={styles.centre}>
+      <ActivityIndicator />
+      <Text style={styles.centreText}>Opening your plant records...</Text>
+      <StatusBar style="dark" />
+    </View>
+  );
+}
+
+function ErrorScreen({ message }: { message: string }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.centre, { paddingTop: insets.top }]}>
+      <Text style={styles.errorTitle}>iPlanted could not open its records</Text>
+      <Text style={styles.errorText}>{message}</Text>
+      <Text style={styles.errorText}>
+        Close the app and open it again. If the problem stays, tell the owner
+        of the project what this message says.
+      </Text>
+      <StatusBar style="dark" />
+    </View>
+  );
+}
+
+function MapPreview({ databaseInfo }: { databaseInfo: string }) {
   const insets = useSafeAreaInsets();
   const mapRef = useRef<OrchardMapHandle | null>(null);
   const [lastAction, setLastAction] = useState('No taps yet');
@@ -82,7 +143,8 @@ function MapPreview() {
         style={[styles.debugPanel, { top: insets.top + 12 }]}
         pointerEvents="none"
       >
-        <Text style={styles.title}>iPlanted — Phase 0 map test</Text>
+        <Text style={styles.title}>iPlanted - Phase 1 database test</Text>
+        <Text style={styles.databaseText}>{databaseInfo}</Text>
         <Text style={styles.debugText}>{lastAction}</Text>
       </View>
 
@@ -109,10 +171,56 @@ function MapPreview() {
   );
 }
 
+function RootScreen() {
+  const [database, setDatabase] = useState<DatabaseState>({ kind: 'loading' });
+
+  useEffect(() => {
+    let active = true;
+
+    async function start() {
+      try {
+        const db = await openAppDatabase();
+        const version = await getSchemaVersion(db);
+        const check = await runDatabaseSelfCheck(db);
+        if (active) {
+          setDatabase({ kind: 'ready', version, check });
+        }
+      } catch (error) {
+        if (active) {
+          setDatabase({
+            kind: 'error',
+            message:
+              error instanceof Error ? error.message : 'Unknown database error',
+          });
+        }
+      }
+    }
+
+    void start();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (database.kind === 'loading') {
+    return <LoadingScreen />;
+  }
+
+  if (database.kind === 'error') {
+    return <ErrorScreen message={database.message} />;
+  }
+
+  return (
+    <MapPreview
+      databaseInfo={`Database ready - schema v${database.version} - ${database.check}`}
+    />
+  );
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
-      <MapPreview />
+      <RootScreen />
     </SafeAreaProvider>
   );
 }
@@ -120,6 +228,30 @@ export default function App() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  centre: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+    paddingHorizontal: 28,
+  },
+  centreText: {
+    marginTop: 12,
+    fontSize: 16,
+    color: '#222',
+  },
+  errorTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#8a1c1c',
+    textAlign: 'center',
+  },
+  errorText: {
+    marginTop: 10,
+    fontSize: 15,
+    color: '#333',
+    textAlign: 'center',
   },
   debugPanel: {
     position: 'absolute',
@@ -134,6 +266,11 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
+  },
+  databaseText: {
+    color: '#ffe08a',
+    fontSize: 13,
+    marginTop: 4,
   },
   debugText: {
     color: '#d7ffd7',

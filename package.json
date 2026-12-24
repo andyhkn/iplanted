@@ -24,7 +24,9 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "test:build": "tsc -p tsconfig.test.json && mkdir -p .test-build/src/data && cp src/data/orchardTaxonomy.json .test-build/src/data/",
+    "test": "npm run test:build && TZ=Pacific/Auckland node --test tests/*.test.cjs"
   },
   "private": true
 }

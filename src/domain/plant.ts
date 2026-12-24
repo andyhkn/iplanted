@@ -16,3 +16,46 @@ export interface PlantRecord {
   created_at: string; // UTC ISO timestamp
   updated_at: string; // UTC ISO timestamp
 }
+
+/** Values accepted when a plant is created or edited. */
+export interface PlantInput {
+  category?: string | null;
+  species_common?: string | null;
+  variety?: string | null;
+  planted_date?: string | null;
+  latitude: number;
+  longitude: number;
+  accuracy_m?: number | null;
+  location_source: LocationSource;
+  rootstock?: string | null;
+  pollination?: string | null;
+  notes?: string | null;
+}
+
+/** Values accepted when only the map position changes. */
+export interface PlantLocationInput {
+  latitude: number;
+  longitude: number;
+  accuracy_m?: number | null;
+  location_source: LocationSource;
+}
+
+export type PlantIdentification = Pick<
+  PlantRecord,
+  'variety' | 'species_common' | 'category'
+>;
+
+/**
+ * Display label priority: variety, then common species, then category.
+ * Values are trimmed before the empty check.
+ */
+export function getDisplayLabel(plant: PlantIdentification): string {
+  const values = [plant.variety, plant.species_common, plant.category];
+  for (const value of values) {
+    const trimmed = value?.trim();
+    if (trimmed) {
+      return trimmed;
+    }
+  }
+  return 'Unnamed plant';
+}

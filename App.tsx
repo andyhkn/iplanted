@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -16,6 +17,7 @@ import OrchardMap, {
 } from './src/components/iPlanted';
 import PlacementControls from './src/components/PlacementControls';
 import PlantDetailModal from './src/components/PlantDetailModal';
+import SpeciesFilterModal from './src/components/SpeciesFilterModal';
 import PlantFormModal, {
   type PlantFormValues,
 } from './src/components/PlantFormModal';
@@ -34,6 +36,11 @@ import {
   openLocationSettings,
   type LocationOutcome,
 } from './src/features/locationService';
+import { exportPlantsCsv } from './src/features/csvExport';
+import {
+  groupSpeciesCommon,
+  speciesMatchesFilter,
+} from './src/domain/speciesFilter';
 
 const NZ_OVERVIEW: Coordinates = { latitude: -41.2, longitude: 173.2 };
 
@@ -112,6 +119,8 @@ function OrchardScreen({
   const [initialCamera] = useState(() => getInitialCamera(initialPlants));
   const [myLocationEnabled, setMyLocationEnabled] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
+  const [filterSpecies, setFilterSpecies] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -288,7 +297,7 @@ function OrchardScreen({
 
     if (active.kind === 'creating') {
       const candidate = active.candidate;
-      await repository.createPlant({
+      const saved = await repository.createPlant({
         ...values,
         latitude: candidate.latitude,
         longitude: candidate.longitude,
@@ -296,8 +305,18 @@ function OrchardScreen({
         accuracy_m: candidate.accuracy_m,
       });
       await refreshPlants();
+      const ageFilterCleared =
+        filterSpecies !== null &&
+        !speciesMatchesFilter(saved.species_common, filterSpecies);
+      if (ageFilterCleared) {
+        setFilterSpecies(null);
+      }
       setUi({ kind: 'idle' });
-      setNotice('Plant saved.');
+      setNotice(
+        ageFilterCleared
+          ? 'Filter cleared so you can see your saved plant'
+          : 'Plant saved.',
+      );
       return;
     }
 
@@ -306,16 +325,29 @@ function OrchardScreen({
       if (!plant) {
         throw new Error('This plant is no longer in the list.');
       }
-      await repository.updatePlant(active.plantId, {
+      const updated = await repository.updatePlant(active.plantId, {
         ...values,
         latitude: plant.latitude,
         longitude: plant.longitude,
         location_source: plant.location_source,
         accuracy_m: plant.accuracy_m,
       });
+      if (updated === null) {
+        throw new Error('This plant is no longer in the list.');
+      }
       await refreshPlants();
+      const ageFilterCleared =
+        filterSpecies !== null &&
+        !speciesMatchesFilter(updated.species_common, filterSpecies);
+      if (ageFilterCleared) {
+        setFilterSpecies(null);
+      }
       setUi({ kind: 'viewing', plantId: active.plantId });
-      setNotice('Plant updated.');
+      setNotice(
+        ageFilterCleared
+          ? 'Filter cleared so you can see your saved plant'
+          : 'Plant updated.',
+      );
       return;
     }
 
@@ -362,7 +394,16 @@ function OrchardScreen({
   async function deletePlant(plantId: string) {
     try {
       await repository.deletePlant(plantId);
-      await refreshPlants();
+      const remaining = await repository.getAllPlants();
+      setPlants(remaining);
+      if (
+        filterSpecies !== null &&
+        !remaining.some((plant) =>
+          speciesMatchesFilter(plant.species_common, filterSpecies),
+        )
+      ) {
+        setFilterSpecies(null);
+      }
       setUi({ kind: 'idle' });
       setNotice('Plant deleted.');
     } catch (error) {
@@ -371,6 +412,39 @@ function OrchardScreen({
           ? error.message
           : 'Could not delete this plant. Try again.',
       );
+    }
+  }
+
+  function handleOpenFilter() {
+    setNotice(null);
+    setUi({ kind: 'filtering' });
+  }
+
+  function handleSelectFilter(species: string | null) {
+    setFilterSpecies(species);
+    setUi({ kind: 'idle' });
+  }
+
+  function handleClearFilter() {
+    setFilterSpecies(null);
+  }
+
+  async function handleExportCsv() {
+    if (isExporting) {
+      return;
+    }
+    setIsExporting(true);
+    try {
+      const allPlants = await repository.getAllPlants();
+      await exportPlantsCsv(allPlants);
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : 'Could not export the CSV. Try again.',
+      );
+    } finally {
+      setIsExporting(false);
     }
   }
 
@@ -451,11 +525,21 @@ function OrchardScreen({
       ? (plants.find((item) => item.id === ui.plantId) ?? null)
       : null;
 
+  const speciesOptions = groupSpeciesCommon(
+    plants.map((plant) => plant.species_common),
+  );
+  const visiblePlants =
+    filterSpecies === null
+      ? plants
+      : plants.filter((plant) =>
+          speciesMatchesFilter(plant.species_common, filterSpecies),
+        );
+
   return (
     <View style={styles.container}>
       <OrchardMap
         ref={mapRef}
-        plants={plants}
+        plants={visiblePlants}
         mode={mapMode}
         candidate={candidate}
         adjustingPlantId={ui.kind === 'adjusting' ? ui.plantId : null}
@@ -472,6 +556,25 @@ function OrchardScreen({
           pointerEvents="none"
         >
           <Text style={styles.noticeText}>{notice}</Text>
+        </View>
+      ) : null}
+
+      {ui.kind === 'idle' &&
+      filterSpecies !== null &&
+      visiblePlants.length === 0 &&
+      notice === null ? (
+        <View style={[styles.filterEmpty, { top: insets.top + 10 }]}>
+          <Text style={styles.noticeText}>No plants match this filter.</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={handleClearFilter}
+            style={({ pressed }) => [
+              styles.filterEmptyButton,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.filterEmptyButtonText}>Clear filter</Text>
+          </Pressable>
         </View>
       ) : null}
 
@@ -492,6 +595,14 @@ function OrchardScreen({
         isLocating={isLocating}
         candidateIsGps={candidate?.location_source === 'gps'}
         candidateAccuracy={candidate?.accuracy_m ?? null}
+        activeFilterLabel={
+          filterSpecies !== null
+            ? `${visiblePlants.length} / ${plants.length}`
+            : null
+        }
+        isExporting={isExporting}
+        onOpenFilter={handleOpenFilter}
+        onExportCsv={() => void handleExportCsv()}
         onDropPin={handleDropPin}
         onLocateMe={() => void handleLocateMe()}
         onUseMyLocation={() => void handleUseMyLocation()}
@@ -512,6 +623,17 @@ function OrchardScreen({
             ui.kind === 'creating' ? handleBackFromCreate : handleCancelEdit
           }
           onSave={handleSavePlant}
+        />
+      ) : null}
+
+      {ui.kind === 'filtering' ? (
+        <SpeciesFilterModal
+          options={speciesOptions}
+          activeSpecies={filterSpecies}
+          visibleCount={visiblePlants.length}
+          totalCount={plants.length}
+          onSelect={handleSelectFilter}
+          onClose={() => setUi({ kind: 'idle' })}
         />
       ) : null}
 
@@ -625,5 +747,30 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 14,
     textAlign: 'center',
+  },
+  filterEmpty: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    backgroundColor: 'rgba(0, 0, 0, 0.78)',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  filterEmptyButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  filterEmptyButtonText: {
+    color: '#b9f6ca',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  pressed: {
+    opacity: 0.6,
   },
 });

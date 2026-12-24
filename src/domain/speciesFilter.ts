@@ -1,5 +1,15 @@
 import { getPreferredSpeciesLabel } from './taxonomy';
 
+/** True when a plant's species belongs to the active filter group. */
+export function speciesMatchesFilter(
+  speciesCommon: string | null | undefined,
+  filter: string,
+): boolean {
+  const species = speciesCommon?.trim().toLowerCase() ?? '';
+  const target = filter.trim().toLowerCase();
+  return species.length > 0 && species === target;
+}
+
 /**
  * Group species values case-insensitively, keep one label for each group,
  * and return the labels in alphabetical order.

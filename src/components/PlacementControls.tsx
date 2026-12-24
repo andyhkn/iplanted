@@ -9,6 +9,10 @@ export interface PlacementControlsProps {
   isLocating: boolean;
   candidateIsGps: boolean;
   candidateAccuracy: number | null;
+  activeFilterLabel: string | null;
+  isExporting: boolean;
+  onOpenFilter: () => void;
+  onExportCsv: () => void;
   onDropPin: () => void;
   onLocateMe: () => void;
   onUseMyLocation: () => void;
@@ -25,6 +29,10 @@ export default function PlacementControls(props: PlacementControlsProps) {
     isLocating,
     candidateIsGps,
     candidateAccuracy,
+    activeFilterLabel,
+    isExporting,
+    onOpenFilter,
+    onExportCsv,
     onDropPin,
     onLocateMe,
     onUseMyLocation,
@@ -135,35 +143,71 @@ export default function PlacementControls(props: PlacementControlsProps) {
           )}
         </>
       ) : (
-        <View style={styles.row}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={onDropPin}
-            style={({ pressed }) => [
-              styles.button,
-              styles.primary,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.primaryText}>Drop Pin Here</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            disabled={isLocating}
-            onPress={onLocateMe}
-            style={({ pressed }) => [
-              styles.button,
-              styles.secondary,
-              (pressed || isLocating) && styles.pressed,
-            ]}
-          >
-            {isLocating ? (
-              <ActivityIndicator color="#1b5e20" />
-            ) : (
-              <Text style={styles.secondaryText}>Locate Me</Text>
-            )}
-          </Pressable>
-        </View>
+        <>
+          <View style={styles.row}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onDropPin}
+              style={({ pressed }) => [
+                styles.button,
+                styles.primary,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.primaryText}>Drop Pin Here</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              disabled={isLocating}
+              onPress={onLocateMe}
+              style={({ pressed }) => [
+                styles.button,
+                styles.secondary,
+                (pressed || isLocating) && styles.pressed,
+              ]}
+            >
+              {isLocating ? (
+                <ActivityIndicator color="#1b5e20" />
+              ) : (
+                <Text style={styles.secondaryText}>Locate Me</Text>
+              )}
+            </Pressable>
+          </View>
+
+          <View style={[styles.row, styles.secondRow]}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onOpenFilter}
+              style={({ pressed }) => [
+                styles.button,
+                styles.secondary,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.secondaryText}>
+                {activeFilterLabel !== null
+                  ? `Filter ${activeFilterLabel}`
+                  : 'Filter'}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              disabled={isExporting}
+              onPress={onExportCsv}
+              style={({ pressed }) => [
+                styles.button,
+                styles.secondary,
+                (pressed || isExporting) && styles.pressed,
+              ]}
+            >
+              {isExporting ? (
+                <ActivityIndicator color="#1b5e20" />
+              ) : (
+                <Text style={styles.secondaryText}>Export CSV</Text>
+              )}
+            </Pressable>
+          </View>
+        </>
       )}
     </View>
   );
@@ -196,6 +240,9 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     gap: 10,
+  },
+  secondRow: {
+    marginTop: 10,
   },
   button: {
     flex: 1,

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
@@ -53,13 +53,14 @@ function MapPreview() {
   const insets = useSafeAreaInsets();
   const mapRef = useRef<OrchardMapHandle | null>(null);
   const [lastAction, setLastAction] = useState('No taps yet');
+  const [mode, setMode] = useState<'idle' | 'placing'>('idle');
 
   return (
     <View style={styles.container}>
       <OrchardMap
         ref={mapRef}
         plants={POC_PLANTS}
-        mode="placing"
+        mode={mode}
         candidate={null}
         adjustingPlantId={null}
         isMyLocationEnabled={false}
@@ -84,6 +85,24 @@ function MapPreview() {
         <Text style={styles.title}>iPlanted — Phase 0 map test</Text>
         <Text style={styles.debugText}>{lastAction}</Text>
       </View>
+
+      <Pressable
+        accessibilityRole="button"
+        style={[styles.modeButton, { bottom: insets.bottom + 20 }]}
+        onPress={() => {
+          const next = mode === 'idle' ? 'placing' : 'idle';
+          setMode(next);
+          setLastAction(
+            next === 'idle'
+              ? 'Idle mode: tap a pin'
+              : 'Placing mode: tap the map',
+          );
+        }}
+      >
+        <Text style={styles.modeButtonText}>
+          {mode === 'idle' ? 'Mode: tap pins' : 'Mode: tap map'}
+        </Text>
+      </Pressable>
 
       <StatusBar style="light" />
     </View>
@@ -120,5 +139,20 @@ const styles = StyleSheet.create({
     color: '#d7ffd7',
     fontSize: 13,
     marginTop: 4,
+  },
+  modeButton: {
+    position: 'absolute',
+    alignSelf: 'center',
+    minHeight: 44,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 22,
+    backgroundColor: '#1b5e20',
+    justifyContent: 'center',
+  },
+  modeButtonText: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '600',
   },
 });

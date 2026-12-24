@@ -7,12 +7,13 @@ import MapView, {
   type Region,
 } from 'react-native-maps';
 
-import { getDisplayLabel, type PlantRecord } from '../domain/plant';
+import {
+  getDisplayLabel,
+  type Coordinates,
+  type PlantRecord,
+} from '../domain/plant';
 
-export interface Coordinates {
-  latitude: number;
-  longitude: number;
-}
+export type { Coordinates };
 
 export interface OrchardMapHandle {
   centerOn(coords: Coordinates, zoom?: 'orchard' | 'overview'): void;
@@ -155,7 +156,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 16,
     right: 16,
-    bottom: 120,
+    bottom: 200,
     alignItems: 'center',
   },
   hintText: {

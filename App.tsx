@@ -1,88 +1,71 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
+  Alert,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import * as Crypto from 'expo-crypto';
 
 import OrchardMap, {
   type Coordinates,
   type OrchardMapHandle,
 } from './src/components/iPlanted';
-import type { PlantRecord } from './src/domain/plant';
-import { openAppDatabase, type AppDatabase } from './src/db/database';
-import { getSchemaVersion } from './src/db/migrations';
+import PlacementControls from './src/components/PlacementControls';
+import PlantDetailModal from './src/components/PlantDetailModal';
+import PlantFormModal from './src/components/PlantFormModal';
+import type {
+  PlantCandidate,
+  PlantRecord,
+} from './src/domain/plant';
+import { openAppDatabase } from './src/db/database';
+import {
+  createPlantsRepository,
+  type PlantsRepository,
+} from './src/db/plantsRepository';
+import {
+  getOneTimeLocation,
+  openLocationSettings,
+  type LocationOutcome,
+} from './src/features/locationService';
 
-const ORCHARD_CENTER: Coordinates = {
-  latitude: -39.6395,
-  longitude: 176.839,
-};
+const NZ_OVERVIEW: Coordinates = { latitude: -41.2, longitude: 173.2 };
 
-const POC_PLANTS: PlantRecord[] = [
-  {
-    id: 'poc-apple',
-    category: 'Fruit tree',
-    species_common: 'Apple',
-    variety: 'Braeburn',
-    planted_date: null,
-    latitude: -39.63948,
-    longitude: 176.83902,
-    accuracy_m: null,
-    location_source: 'manual',
-    rootstock: null,
-    pollination: null,
-    notes: null,
-    created_at: '2026-12-24T00:00:00.000Z',
-    updated_at: '2026-12-24T00:00:00.000Z',
-  },
-  {
-    id: 'poc-pear',
-    category: 'Fruit tree',
-    species_common: 'Pear',
-    variety: 'Packham',
-    planted_date: null,
-    latitude: -39.63952,
-    longitude: 176.83906,
-    accuracy_m: null,
-    location_source: 'manual',
-    rootstock: null,
-    pollination: null,
-    notes: null,
-    created_at: '2026-12-24T00:00:00.000Z',
-    updated_at: '2026-12-24T00:00:00.000Z',
-  },
-];
+type UiState =
+  | { kind: 'idle' }
+  | { kind: 'placing'; candidate: PlantCandidate | null }
+  | { kind: 'creating'; candidate: PlantCandidate }
+  | { kind: 'viewing'; plantId: string }
+  | { kind: 'editing'; plantId: string }
+  | { kind: 'adjusting'; plantId: string; candidate: PlantCandidate | null }
+  | { kind: 'filtering' };
 
-type DatabaseState =
+type BootState =
   | { kind: 'loading' }
-  | { kind: 'ready'; version: number; check: string }
-  | { kind: 'error'; message: string };
+  | { kind: 'error'; message: string }
+  | {
+      kind: 'ready';
+      repository: PlantsRepository;
+      plants: PlantRecord[];
+    };
 
-/**
- * Temporary Phase 1 check: insert a row with an impossible position and
- * confirm the SQLite CHECK rejects it. The row is removed in all cases.
- * Remove this function once the owner has seen it pass on the phone.
- */
-async function runDatabaseSelfCheck(db: AppDatabase): Promise<string> {
-  const timestamp = new Date().toISOString();
-  const id = 'startup-self-check';
-  try {
-    await db.runAsync(
-      `INSERT INTO plants (
-        id, latitude, longitude, location_source, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?)`,
-      [id, 999, 999, 'manual', timestamp, timestamp],
-    );
-    return 'FAIL - bad position was accepted';
-  } catch {
-    return 'PASS - bad position was rejected';
-  } finally {
-    await db.runAsync('DELETE FROM plants WHERE id = ?', [id]);
+function getInitialCamera(plants: PlantRecord[]): {
+  center: Coordinates;
+  zoom: 'orchard' | 'overview';
+} {
+  const latest = [...plants].sort((a, b) =>
+    b.updated_at.localeCompare(a.updated_at),
+  )[0];
+  if (latest) {
+    return {
+      center: { latitude: latest.latitude, longitude: latest.longitude },
+      zoom: 'orchard',
+    };
   }
+  return { center: NZ_OVERVIEW, zoom: 'overview' };
 }
 
 function LoadingScreen() {
@@ -110,61 +93,354 @@ function ErrorScreen({ message }: { message: string }) {
   );
 }
 
-function MapPreview({ databaseInfo }: { databaseInfo: string }) {
+function OrchardScreen({
+  repository,
+  initialPlants,
+}: {
+  repository: PlantsRepository;
+  initialPlants: PlantRecord[];
+}) {
   const insets = useSafeAreaInsets();
   const mapRef = useRef<OrchardMapHandle | null>(null);
-  const [lastAction, setLastAction] = useState('No taps yet');
-  const [mode, setMode] = useState<'idle' | 'placing'>('idle');
+  const gpsRequestId = useRef(0);
+
+  const [plants, setPlants] = useState<PlantRecord[]>(initialPlants);
+  const [ui, setUi] = useState<UiState>({ kind: 'idle' });
+  const [initialCamera] = useState(() => getInitialCamera(initialPlants));
+  const [myLocationEnabled, setMyLocationEnabled] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (notice === null) {
+      return;
+    }
+    const timer = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  function cancelPendingGps() {
+    gpsRequestId.current += 1;
+    setIsLocating(false);
+  }
+
+  function showLocationFailure(
+    outcome: Exclude<LocationOutcome, { kind: 'ok' }>,
+  ) {
+    if (outcome.kind === 'denied') {
+      if (outcome.canAskAgain) {
+        Alert.alert(
+          'Location is off',
+          'Allow location access when iPhone asks. You can still tap the map to place a plant.',
+        );
+      } else {
+        Alert.alert(
+          'Location is off',
+          'Location access is off for Expo Go. Open Settings and turn on Location to use this feature. You can still tap the map to place a plant.',
+          [
+            { text: 'Not now', style: 'cancel' },
+            {
+              text: 'Open Settings',
+              onPress: () => {
+                void openLocationSettings();
+              },
+            },
+          ],
+        );
+      }
+      return;
+    }
+    if (outcome.kind === 'timeout') {
+      setNotice(
+        'Location took too long. Tap the map to place the plant, or try again.',
+      );
+      return;
+    }
+    setNotice(outcome.message);
+  }
+
+  async function handleLocateMe() {
+    const requestId = ++gpsRequestId.current;
+    setIsLocating(true);
+    const outcome = await getOneTimeLocation('balanced');
+    if (requestId !== gpsRequestId.current) {
+      return;
+    }
+    setIsLocating(false);
+
+    if (outcome.kind !== 'ok') {
+      showLocationFailure(outcome);
+      return;
+    }
+
+    setMyLocationEnabled(true);
+    mapRef.current?.centerOn(outcome.coordinates, 'orchard');
+    if (outcome.isReduced) {
+      setNotice(
+        'Location is approximate. Turn on Precise Location in Settings for a closer fix.',
+      );
+    }
+  }
+
+  async function handleUseMyLocation() {
+    const active = ui;
+    if (active.kind !== 'placing') {
+      return;
+    }
+
+    const requestId = ++gpsRequestId.current;
+    setIsLocating(true);
+    const outcome = await getOneTimeLocation('highest');
+    if (requestId !== gpsRequestId.current) {
+      return;
+    }
+    setIsLocating(false);
+
+    if (outcome.kind !== 'ok') {
+      showLocationFailure(outcome);
+      return;
+    }
+
+    setMyLocationEnabled(true);
+
+    if (outcome.isReduced) {
+      setNotice(
+        'Precise Location is turned off. Turn it on in iOS Settings for Expo Go, or tap the map to place the plant.',
+      );
+      return;
+    }
+
+    const candidate: PlantCandidate = {
+      ...outcome.coordinates,
+      location_source: 'gps',
+      accuracy_m: outcome.accuracy,
+    };
+    setUi({ kind: 'placing', candidate });
+    mapRef.current?.centerOn(outcome.coordinates, 'orchard');
+
+    if (outcome.accuracy !== null && outcome.accuracy > 10) {
+      setNotice(
+        `Accuracy is about ${Math.round(outcome.accuracy)} m - tap the map to refine the position.`,
+      );
+    }
+  }
+
+  function handleDropPin() {
+    cancelPendingGps();
+    setNotice(null);
+    setUi({ kind: 'placing', candidate: null });
+  }
+
+  function handleMapPress(coords: Coordinates) {
+    if (ui.kind === 'placing') {
+      cancelPendingGps();
+      setUi({
+        kind: 'placing',
+        candidate: {
+          ...coords,
+          location_source: 'manual',
+          accuracy_m: null,
+        },
+      });
+    } else if (ui.kind === 'adjusting') {
+      cancelPendingGps();
+      setUi({
+        kind: 'adjusting',
+        plantId: ui.plantId,
+        candidate: {
+          ...coords,
+          location_source: 'manual',
+          accuracy_m: null,
+        },
+      });
+    }
+  }
+
+  function handleCancelPlacing() {
+    cancelPendingGps();
+    setUi({ kind: 'idle' });
+  }
+
+  function handleContinueToCreate() {
+    if (ui.kind !== 'placing' || ui.candidate === null) {
+      return;
+    }
+    cancelPendingGps();
+    setUi({ kind: 'creating', candidate: ui.candidate });
+  }
+
+  function handleBackFromCreate() {
+    if (ui.kind !== 'creating') {
+      return;
+    }
+    setUi({ kind: 'placing', candidate: ui.candidate });
+  }
+
+  async function handleCreatePlant(variety: string) {
+    if (ui.kind !== 'creating') {
+      throw new Error('The create form is not open.');
+    }
+    const candidate = ui.candidate;
+    await repository.createPlant({
+      variety,
+      latitude: candidate.latitude,
+      longitude: candidate.longitude,
+      location_source: candidate.location_source,
+      accuracy_m: candidate.accuracy_m,
+    });
+    const nextPlants = await repository.getAllPlants();
+    setPlants(nextPlants);
+    setUi({ kind: 'idle' });
+    setNotice('Plant saved.');
+  }
+
+  function handleMarkerPress(plantId: string) {
+    setNotice(null);
+    setUi({ kind: 'viewing', plantId });
+  }
+
+  function handleCloseDetail() {
+    setUi({ kind: 'idle' });
+  }
+
+  function handleAdjustLocation(plantId: string) {
+    const plant = plants.find((item) => item.id === plantId);
+    cancelPendingGps();
+    setNotice(null);
+    setUi({ kind: 'adjusting', plantId, candidate: null });
+    if (plant) {
+      mapRef.current?.centerOn(
+        { latitude: plant.latitude, longitude: plant.longitude },
+        'orchard',
+      );
+    }
+  }
+
+  function handleCancelAdjust() {
+    if (ui.kind !== 'adjusting') {
+      return;
+    }
+    const plantId = ui.plantId;
+    cancelPendingGps();
+    setUi({ kind: 'viewing', plantId });
+  }
+
+  async function handleSaveLocation() {
+    if (ui.kind !== 'adjusting' || ui.candidate === null) {
+      return;
+    }
+    const plantId = ui.plantId;
+    const candidate = ui.candidate;
+    cancelPendingGps();
+
+    try {
+      const updated = await repository.updatePlantLocation(plantId, {
+        latitude: candidate.latitude,
+        longitude: candidate.longitude,
+        location_source: 'manual',
+        accuracy_m: null,
+      });
+      if (updated === null) {
+        setPlants(await repository.getAllPlants());
+        setUi({ kind: 'idle' });
+        setNotice('That plant no longer exists.');
+        return;
+      }
+      setPlants(await repository.getAllPlants());
+      setUi({ kind: 'viewing', plantId });
+      setNotice('Location saved.');
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : 'Could not save the new location. Try again.',
+      );
+    }
+  }
+
+  const mapMode: 'idle' | 'placing' | 'adjusting' =
+    ui.kind === 'placing' || ui.kind === 'creating'
+      ? 'placing'
+      : ui.kind === 'adjusting'
+        ? 'adjusting'
+        : 'idle';
+
+  const candidate: PlantCandidate | null =
+    ui.kind === 'placing' || ui.kind === 'creating' || ui.kind === 'adjusting'
+      ? ui.candidate
+      : null;
+
+  const viewingPlant =
+    ui.kind === 'viewing'
+      ? (plants.find((item) => item.id === ui.plantId) ?? null)
+      : null;
 
   return (
     <View style={styles.container}>
       <OrchardMap
         ref={mapRef}
-        plants={POC_PLANTS}
-        mode={mode}
-        candidate={null}
-        adjustingPlantId={null}
-        isMyLocationEnabled={false}
-        initialCenter={ORCHARD_CENTER}
-        initialZoom="orchard"
-        onMapPress={(coords) => {
-          console.log('Map tap', coords);
-          setLastAction(
-            `Map tap: ${coords.latitude.toFixed(5)}, ${coords.longitude.toFixed(5)}`,
-          );
-        }}
-        onMarkerPress={(plantId) => {
-          console.log('Marker tap', plantId);
-          setLastAction(`Marker tap: ${plantId}`);
-        }}
+        plants={plants}
+        mode={mapMode}
+        candidate={candidate}
+        adjustingPlantId={ui.kind === 'adjusting' ? ui.plantId : null}
+        isMyLocationEnabled={myLocationEnabled}
+        initialCenter={initialCamera.center}
+        initialZoom={initialCamera.zoom}
+        onMapPress={handleMapPress}
+        onMarkerPress={handleMarkerPress}
       />
 
-      <View
-        style={[styles.debugPanel, { top: insets.top + 12 }]}
-        pointerEvents="none"
-      >
-        <Text style={styles.title}>iPlanted - Phase 1 database test</Text>
-        <Text style={styles.databaseText}>{databaseInfo}</Text>
-        <Text style={styles.debugText}>{lastAction}</Text>
-      </View>
+      {notice !== null ? (
+        <View
+          style={[styles.notice, { top: insets.top + 10 }]}
+          pointerEvents="none"
+        >
+          <Text style={styles.noticeText}>{notice}</Text>
+        </View>
+      ) : null}
 
-      <Pressable
-        accessibilityRole="button"
-        style={[styles.modeButton, { bottom: insets.bottom + 20 }]}
-        onPress={() => {
-          const next = mode === 'idle' ? 'placing' : 'idle';
-          setMode(next);
-          setLastAction(
-            next === 'idle'
-              ? 'Idle mode: tap a pin'
-              : 'Placing mode: tap the map',
-          );
-        }}
-      >
-        <Text style={styles.modeButtonText}>
-          {mode === 'idle' ? 'Mode: tap pins' : 'Mode: tap map'}
-        </Text>
-      </Pressable>
+      {plants.length === 0 && ui.kind === 'idle' && notice === null ? (
+        <View
+          style={[styles.notice, { top: insets.top + 10 }]}
+          pointerEvents="none"
+        >
+          <Text style={styles.noticeText}>
+            No plants yet - tap Locate Me or Drop Pin Here
+          </Text>
+        </View>
+      ) : null}
+
+      <PlacementControls
+        mode={mapMode}
+        hasCandidate={candidate !== null}
+        isLocating={isLocating}
+        candidateIsGps={candidate?.location_source === 'gps'}
+        candidateAccuracy={candidate?.accuracy_m ?? null}
+        onDropPin={handleDropPin}
+        onLocateMe={() => void handleLocateMe()}
+        onUseMyLocation={() => void handleUseMyLocation()}
+        onCancel={
+          mapMode === 'adjusting' ? handleCancelAdjust : handleCancelPlacing
+        }
+        onContinue={handleContinueToCreate}
+        onSaveLocation={() => void handleSaveLocation()}
+      />
+
+      {ui.kind === 'creating' ? (
+        <PlantFormModal
+          candidate={ui.candidate}
+          onBack={handleBackFromCreate}
+          onSave={handleCreatePlant}
+        />
+      ) : null}
+
+      {ui.kind === 'viewing' && viewingPlant !== null ? (
+        <PlantDetailModal
+          plant={viewingPlant}
+          onClose={handleCloseDetail}
+          onAdjustLocation={handleAdjustLocation}
+        />
+      ) : null}
 
       <StatusBar style="light" />
     </View>
@@ -172,7 +448,7 @@ function MapPreview({ databaseInfo }: { databaseInfo: string }) {
 }
 
 function RootScreen() {
-  const [database, setDatabase] = useState<DatabaseState>({ kind: 'loading' });
+  const [boot, setBoot] = useState<BootState>({ kind: 'loading' });
 
   useEffect(() => {
     let active = true;
@@ -180,14 +456,16 @@ function RootScreen() {
     async function start() {
       try {
         const db = await openAppDatabase();
-        const version = await getSchemaVersion(db);
-        const check = await runDatabaseSelfCheck(db);
+        const repository = createPlantsRepository(db, {
+          newId: () => Crypto.randomUUID(),
+        });
+        const plants = await repository.getAllPlants();
         if (active) {
-          setDatabase({ kind: 'ready', version, check });
+          setBoot({ kind: 'ready', repository, plants });
         }
       } catch (error) {
         if (active) {
-          setDatabase({
+          setBoot({
             kind: 'error',
             message:
               error instanceof Error ? error.message : 'Unknown database error',
@@ -202,18 +480,16 @@ function RootScreen() {
     };
   }, []);
 
-  if (database.kind === 'loading') {
+  if (boot.kind === 'loading') {
     return <LoadingScreen />;
   }
 
-  if (database.kind === 'error') {
-    return <ErrorScreen message={database.message} />;
+  if (boot.kind === 'error') {
+    return <ErrorScreen message={boot.message} />;
   }
 
   return (
-    <MapPreview
-      databaseInfo={`Database ready - schema v${database.version} - ${database.check}`}
-    />
+    <OrchardScreen repository={boot.repository} initialPlants={boot.plants} />
   );
 }
 
@@ -253,43 +529,18 @@ const styles = StyleSheet.create({
     color: '#333',
     textAlign: 'center',
   },
-  debugPanel: {
+  notice: {
     position: 'absolute',
     left: 16,
     right: 16,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    backgroundColor: 'rgba(0, 0, 0, 0.78)',
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  title: {
+  noticeText: {
     color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  databaseText: {
-    color: '#ffe08a',
-    fontSize: 13,
-    marginTop: 4,
-  },
-  debugText: {
-    color: '#d7ffd7',
-    fontSize: 13,
-    marginTop: 4,
-  },
-  modeButton: {
-    position: 'absolute',
-    alignSelf: 'center',
-    minHeight: 44,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 22,
-    backgroundColor: '#1b5e20',
-    justifyContent: 'center',
-  },
-  modeButtonText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: 14,
+    textAlign: 'center',
   },
 });

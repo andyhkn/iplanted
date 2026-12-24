@@ -1,5 +1,16 @@
 export type LocationSource = 'gps' | 'manual';
 
+export interface Coordinates {
+  latitude: number;
+  longitude: number;
+}
+
+/** A chosen map position that has not been saved as a plant yet. */
+export interface PlantCandidate extends Coordinates {
+  location_source: LocationSource;
+  accuracy_m: number | null;
+}
+
 export interface PlantRecord {
   id: string;
   category: string | null;

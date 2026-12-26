@@ -208,7 +208,7 @@ function OrchardScreen({
 
   async function handleUseMyLocation() {
     const active = ui;
-    if (active.kind !== 'placing') {
+    if (active.kind !== 'placing' && active.kind !== 'adjusting') {
       return;
     }
 
@@ -239,7 +239,11 @@ function OrchardScreen({
       location_source: 'gps',
       accuracy_m: outcome.accuracy,
     };
-    setUi({ kind: 'placing', candidate });
+    setUi(
+      active.kind === 'adjusting'
+        ? { kind: 'adjusting', plantId: active.plantId, candidate }
+        : { kind: 'placing', candidate },
+    );
     mapRef.current?.centerOn(outcome.coordinates, 'orchard');
 
     if (outcome.accuracy !== null && outcome.accuracy > 10) {
@@ -574,8 +578,8 @@ function OrchardScreen({
       const updated = await repository.updatePlantLocation(plantId, {
         latitude: candidate.latitude,
         longitude: candidate.longitude,
-        location_source: 'manual',
-        accuracy_m: null,
+        location_source: candidate.location_source,
+        accuracy_m: candidate.accuracy_m,
       });
       if (updated === null) {
         setPlants(await repository.getAllPlants());
@@ -666,14 +670,6 @@ function OrchardScreen({
         ) : null}
 
         <View style={styles.topBanners} pointerEvents="box-none">
-          {ui.kind === 'placing' ? (
-            <View style={styles.placingHeader} pointerEvents="none">
-              <Text accessibilityRole="header" style={styles.placingTitle}>
-                Add a plant
-              </Text>
-            </View>
-          ) : null}
-
           {notice !== null ? (
             <View style={styles.notice} pointerEvents="none">
               <Text style={styles.noticeText}>{notice}</Text>
@@ -690,7 +686,8 @@ function OrchardScreen({
         </View>
       </View>
 
-      {ui.kind === 'placing' && ui.candidate === null ? (
+      {(ui.kind === 'placing' || ui.kind === 'adjusting') &&
+      ui.candidate === null ? (
         <View style={styles.mapPromptWrap} pointerEvents="none">
           <View style={styles.mapPrompt}>
             <SymbolView
@@ -702,7 +699,9 @@ function OrchardScreen({
             />
             <Text style={styles.mapPromptTitle}>Tap anywhere on the map</Text>
             <Text style={styles.mapPromptSubtitle}>
-              Choose where your plant is growing
+              {ui.kind === 'adjusting'
+                ? 'Choose where this plant is growing'
+                : 'Choose where your plant is growing'}
             </Text>
           </View>
         </View>
@@ -921,23 +920,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 3,
   },
-  placingHeader: {
-    alignSelf: 'flex-start',
-    marginHorizontal: 14,
-    marginBottom: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
-    borderRadius: 999,
-  },
-  placingTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#fff',
-    textShadowColor: 'rgba(0, 0, 0, 0.6)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
-  },
   mapPromptWrap: {
     position: 'absolute',
     top: 0,
@@ -947,6 +929,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,
+    paddingBottom: 110,
   },
   mapPrompt: {
     alignItems: 'center',

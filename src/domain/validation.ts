@@ -155,7 +155,7 @@ export function validatePlantIdFields(
   if (!hasIdentificationField(category, speciesCommon, variety)) {
     throw new ValidationError(
       'category',
-      'Enter at least one of category, common species, or variety.',
+      'Enter at least one of category, common name, or variety.',
     );
   }
 }

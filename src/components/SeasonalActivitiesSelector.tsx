@@ -46,7 +46,11 @@ export default function SeasonalActivitiesSelector(
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ expanded: isOpen }}
-              accessibilityLabel={`${ACTIVITY_LABELS[type]}, ${formatMonthSummary(months)}`}
+              accessibilityLabel={
+                months.length > 0
+                  ? `${ACTIVITY_LABELS[type]}, ${formatMonthSummary(months)}`
+                  : `${ACTIVITY_LABELS[type]}, no months chosen`
+              }
               disabled={disabled}
               onPress={() => setExpanded(isOpen ? null : type)}
               style={({ pressed }) => [
@@ -59,12 +63,16 @@ export default function SeasonalActivitiesSelector(
                 size={20}
                 tintColor="#1b5e20"
                 style={styles.icon}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
               />
               <View style={styles.rowText}>
                 <Text style={styles.rowLabel}>{ACTIVITY_LABELS[type]}</Text>
-                <Text style={styles.rowSummary}>
-                  {formatMonthSummary(months)}
-                </Text>
+                {months.length > 0 ? (
+                  <Text style={styles.rowSummary}>
+                    {formatMonthSummary(months)}
+                  </Text>
+                ) : null}
               </View>
               <Text style={styles.chevron}>{isOpen ? 'Hide' : 'Change'}</Text>
             </Pressable>

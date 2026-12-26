@@ -285,7 +285,7 @@ test('dates, identification fields and timestamps are validated', () => {
     parseCsvImport(
       csvWith([makeRow({ category: '', species_common: '', variety: '' })]),
     ).message,
-    'Some plants have no category, common species or variety.',
+    'Some plants have no category, common name or variety.',
   );
   assert.equal(
     parseCsvImport(csvWith([makeRow({ created_at: '' })])).message,

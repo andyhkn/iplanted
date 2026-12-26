@@ -96,7 +96,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
   >(null);
 
   const [picker, setPicker] = useState<
-    'category' | 'species' | 'pollination' | null
+    'category' | 'species' | 'pollination' | 'pollinationOther' | null
   >(null);
   const [dateOpen, setDateOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -278,7 +278,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
           {picker === 'category' ? (
-            <View style={[styles.flex, styles.padded]}>
+            <View style={styles.flex}>
               <SearchablePicker
                 title="Category"
                 value={category}
@@ -307,22 +307,53 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                 onClose={() => setPicker(null)}
               />
             </View>
+          ) : picker === 'pollinationOther' ? (
+            <View style={styles.flex}>
+              <SearchablePicker
+                title="Pollination type"
+                value="Other"
+                options={[]}
+                showSearch={false}
+                allowCustom={false}
+                showClear={false}
+                startInCustom
+                allowEmptyCustom
+                customValue={pollinationTypeOther}
+                customPlaceholder="For example: Needs a pear nearby"
+                customHint="This description is saved with the Other pollination type. You can leave it blank."
+                customConfirmLabel="Save description"
+                onSelect={(value) => {
+                  setPollinationType('Other');
+                  setPollinationTypeOther(value ?? '');
+                  setPicker(null);
+                }}
+                onClose={() => setPicker(null)}
+              />
+            </View>
           ) : picker === 'pollination' ? (
-            <View style={[styles.flex, styles.padded]}>
+            <View style={styles.flex}>
               <SearchablePicker
                 title="Pollination type"
                 value={pollinationType}
                 options={POLLINATION_TYPES}
                 showSearch={false}
                 allowCustom={false}
-                showClear={false}
+                showClear={pollinationType !== DEFAULT_POLLINATION_TYPE}
                 onSelect={(value) => {
                   if (value === null) {
                     setPollinationType(DEFAULT_POLLINATION_TYPE);
-                  } else if (
-                    POLLINATION_TYPES.includes(value as PollinationType)
-                  ) {
+                    setPollinationTypeOther('');
+                    setPicker(null);
+                    return;
+                  }
+                  if (value === 'Other') {
+                    setPollinationType('Other');
+                    setPicker('pollinationOther');
+                    return;
+                  }
+                  if (POLLINATION_TYPES.includes(value as PollinationType)) {
                     setPollinationType(value as PollinationType);
+                    setPollinationTypeOther('');
                   }
                   setPicker(null);
                 }}
@@ -330,9 +361,9 @@ export default function PlantFormModal(props: PlantFormModalProps) {
               />
             </View>
           ) : picker === 'species' ? (
-            <View style={[styles.flex, styles.padded]}>
+            <View style={styles.flex}>
               <SearchablePicker
-                title="Common species"
+                title="Common name"
                 value={speciesCommon}
                 showSearch={true}
                 allowCustom={true}
@@ -363,13 +394,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
           ) : (
             <>
               <View style={[styles.header, styles.padded]}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={requestClose}
-                  style={styles.headerButton}
-                >
-                  <Text style={styles.headerButtonText}>Back</Text>
-                </Pressable>
+                <View style={styles.headerButton} />
                 <Text accessibilityRole="header" style={styles.heading}>
                   {mode === 'create' ? 'Add plant' : 'Edit plant'}
                 </Text>
@@ -403,10 +428,12 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                   >
                     {category ?? 'Choose a category'}
                   </Text>
-                  <Text style={styles.changeText}>Change</Text>
+                  {category !== null ? (
+                    <Text style={styles.changeText}>Change</Text>
+                  ) : null}
                 </Pressable>
 
-                <Text style={styles.label}>Common species</Text>
+                <Text style={styles.label}>Common name</Text>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => {
@@ -425,9 +452,11 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                         : styles.placeholder
                     }
                   >
-                    {speciesCommon ?? 'Choose a common species'}
+                    {speciesCommon ?? 'Choose a common name'}
                   </Text>
-                  <Text style={styles.changeText}>Change</Text>
+                  {speciesCommon !== null ? (
+                    <Text style={styles.changeText}>Change</Text>
+                  ) : null}
                 </Pressable>
                 {speciesClearedNotice !== null ? (
                   <Text style={styles.notice}>{speciesClearedNotice}</Text>
@@ -451,8 +480,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                   style={styles.input}
                 />
                 <Text style={styles.hint}>
-                  At least one of category, common species or variety is
-                  required.
+                  At least one of category, common name or variety is required.
                 </Text>
 
                 <Text accessibilityRole="header" style={styles.sectionTitle}>
@@ -508,8 +536,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                   Seasonal activities
                 </Text>
                 <Text style={styles.hint}>
-                  Tap an activity to choose its months. Months with no selection
-                  show None.
+                  Track an activity by tapping to select the month it occurs.
                 </Text>
                 <View style={styles.activities}>
                   <SeasonalActivitiesSelector
@@ -612,25 +639,40 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                 ]}
               >
                 {error !== null ? <Text style={styles.error}>{error}</Text> : null}
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={!canSave}
-                  accessibilityState={{ disabled: !canSave }}
-                  onPress={() => void save()}
-                  style={({ pressed }) => [
-                    styles.saveButton,
-                    styles.primary,
-                    (!canSave || pressed) && styles.pressed,
-                  ]}
-                >
-                  {saving ? (
-                    <ActivityIndicator color="#fff" />
-                  ) : (
-                    <Text style={styles.primaryText}>
-                      {mode === 'create' ? 'Save Plant' : 'Save Changes'}
-                    </Text>
-                  )}
-                </Pressable>
+                <View style={styles.footerRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={saving}
+                    accessibilityState={{ disabled: saving }}
+                    onPress={requestClose}
+                    style={({ pressed }) => [
+                      styles.saveButton,
+                      styles.cancel,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.footerCancelText}>Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={!canSave}
+                    accessibilityState={{ disabled: !canSave }}
+                    onPress={() => void save()}
+                    style={({ pressed }) => [
+                      styles.saveButton,
+                      styles.primary,
+                      (!canSave || pressed) && styles.pressed,
+                    ]}
+                  >
+                    {saving ? (
+                      <ActivityIndicator color="#fff" />
+                    ) : (
+                      <Text style={styles.primaryText}>
+                        {mode === 'create' ? 'Save plant' : 'Save changes'}
+                      </Text>
+                    )}
+                  </Pressable>
+                </View>
               </View>
             </>
           )}
@@ -824,11 +866,22 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     textAlign: 'center',
   },
+  footerRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
   saveButton: {
+    flex: 1,
     minHeight: 50,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 10,
+  },
+  footerCancelText: {
+    color: '#333',
+    fontSize: 16,
+    fontWeight: '600',
   },
   pressed: {
     opacity: 0.6,

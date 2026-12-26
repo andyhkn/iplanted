@@ -37,7 +37,7 @@ const MESSAGES = {
   tooLarge: 'This file is too large to import.',
   tooManyRows: 'This file has too many rows to import.',
   id: 'Some plants have no ID, or two plants share the same ID.',
-  identification: 'Some plants have no category, common species or variety.',
+  identification: 'Some plants have no category, common name or variety.',
   category: 'Some plants have an unrecognised category.',
   species: "Some species don't match their selected category.",
   plantedDate: 'Some planted dates are not real calendar dates.',
@@ -317,7 +317,7 @@ export function parseCsvImport(text: string): CsvImportResult {
       addRowHint(
         collector,
         rowNumber,
-        'add a category, common species or variety.',
+        'add a category, common name or variety.',
       );
     }
 

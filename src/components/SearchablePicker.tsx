@@ -17,10 +17,24 @@ export interface SearchablePickerProps {
   onClose: () => void;
   /** Show the search box. Default true. */
   showSearch?: boolean;
-  /** Offer the "Other / Unlisted" free-text row. Default true. */
+  /** Offer the free-text "Other" row. Default true. */
   allowCustom?: boolean;
   /** Offer the "Clear ..." row when a value is set. Default true. */
   showClear?: boolean;
+  /** Open the free-text view straight away. Default false. */
+  startInCustom?: boolean;
+  /** Text to pre-fill in the free-text view. */
+  customValue?: string;
+  /** Row label that opens the free-text view. Default "Other". */
+  customRowLabel?: string;
+  /** Placeholder inside the free-text view. */
+  customPlaceholder?: string;
+  /** Hint under the free-text input. */
+  customHint?: string;
+  /** Confirmation button inside the free-text view. */
+  customConfirmLabel?: string;
+  /** Allow the free-text view to save an empty value. Default false. */
+  allowEmptyCustom?: boolean;
 }
 
 export default function SearchablePicker(props: SearchablePickerProps) {
@@ -33,11 +47,18 @@ export default function SearchablePicker(props: SearchablePickerProps) {
     showSearch = true,
     allowCustom = true,
     showClear = true,
+    startInCustom = false,
+    customValue = '',
+    customRowLabel = 'Other',
+    customPlaceholder = 'Type your own name',
+    customHint = 'This name is saved as you type it and will appear in Explore.',
+    customConfirmLabel = 'Use this name',
+    allowEmptyCustom = false,
   } = props;
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
-  const [customMode, setCustomMode] = useState(false);
-  const [customText, setCustomText] = useState('');
+  const [customMode, setCustomMode] = useState(startInCustom);
+  const [customText, setCustomText] = useState(customValue);
 
   const filtered = useMemo(() => {
     const search = query.trim().toLowerCase();
@@ -48,18 +69,33 @@ export default function SearchablePicker(props: SearchablePickerProps) {
   }, [options, query]);
 
   function startCustom() {
-    setCustomText(value !== null && !options.includes(value) ? value : '');
+    setCustomText(
+      customValue !== '' || startInCustom
+        ? customValue
+        : value !== null && !options.includes(value)
+          ? value
+          : '',
+    );
     setCustomMode(true);
+  }
+
+  function closeCustom() {
+    if (startInCustom) {
+      onClose();
+      return;
+    }
+    setCustomMode(false);
   }
 
   if (customMode) {
     const trimmed = customText.trim();
+    const canUse = allowEmptyCustom || trimmed.length > 0;
     return (
       <View style={styles.panel}>
-        <View style={styles.header}>
+        <View style={[styles.header, styles.gutter]}>
           <Pressable
             accessibilityRole="button"
-            onPress={() => setCustomMode(false)}
+            onPress={closeCustom}
             style={styles.headerButton}
           >
             <Text style={styles.headerButtonText}>Back</Text>
@@ -70,37 +106,36 @@ export default function SearchablePicker(props: SearchablePickerProps) {
           <View style={styles.headerButton} />
         </View>
 
-        <Text style={styles.label}>{title}</Text>
-        <TextInput
-          value={customText}
-          onChangeText={setCustomText}
-          placeholder="Type your own name"
-          placeholderTextColor="#595959"
-          accessibilityLabel={`Own ${title.toLowerCase()} name`}
-          autoFocus
-          autoCapitalize="words"
-          autoCorrect={false}
-          returnKeyType="done"
-          clearButtonMode="while-editing"
-          style={styles.input}
-        />
-        <Text style={styles.hint}>
-          This name is saved exactly as you type it. It will appear in the
-          species filter later.
-        </Text>
+        <View style={styles.gutter}>
+          <Text style={styles.label}>{title}</Text>
+          <TextInput
+            value={customText}
+            onChangeText={setCustomText}
+            placeholder={customPlaceholder}
+            placeholderTextColor="#595959"
+            accessibilityLabel={`Own ${title.toLowerCase()} name`}
+            autoFocus
+            autoCapitalize="words"
+            autoCorrect={false}
+            returnKeyType="done"
+            clearButtonMode="while-editing"
+            style={styles.input}
+          />
+          <Text style={styles.hint}>{customHint}</Text>
 
-        <Pressable
-          accessibilityRole="button"
-          disabled={trimmed.length === 0}
-          accessibilityState={{ disabled: trimmed.length === 0 }}
-          onPress={() => onSelect(trimmed)}
-          style={({ pressed }) => [
-            styles.useButton,
-            (pressed || trimmed.length === 0) && styles.pressed,
-          ]}
-        >
-          <Text style={styles.useButtonText}>Use this name</Text>
-        </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={!canUse}
+            accessibilityState={{ disabled: !canUse }}
+            onPress={() => onSelect(trimmed.length > 0 ? trimmed : null)}
+            style={({ pressed }) => [
+              styles.useButton,
+              (pressed || !canUse) && styles.pressed,
+            ]}
+          >
+            <Text style={styles.useButtonText}>{customConfirmLabel}</Text>
+          </Pressable>
+        </View>
       </View>
     );
   }
@@ -110,7 +145,7 @@ export default function SearchablePicker(props: SearchablePickerProps) {
 
   return (
     <View style={styles.panel}>
-      <View style={styles.header}>
+      <View style={[styles.header, styles.gutter]}>
         <Pressable
           accessibilityRole="button"
           onPress={onClose}
@@ -125,18 +160,20 @@ export default function SearchablePicker(props: SearchablePickerProps) {
       </View>
 
       {showSearch ? (
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder={`Search ${title.toLowerCase()}`}
-          placeholderTextColor="#595959"
-          accessibilityLabel={`Search ${title.toLowerCase()}`}
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-          clearButtonMode="while-editing"
-          style={styles.input}
-        />
+        <View style={styles.gutter}>
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder={`Search ${title.toLowerCase()}`}
+            placeholderTextColor="#595959"
+            accessibilityLabel={`Search ${title.toLowerCase()}`}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+            style={styles.input}
+          />
+        </View>
       ) : null}
 
       <ScrollView
@@ -171,7 +208,7 @@ export default function SearchablePicker(props: SearchablePickerProps) {
         {filtered.length === 0 && showSearch ? (
           <Text style={styles.empty}>
             {allowCustom
-              ? 'No matches. Choose Other / Unlisted to type your own.'
+              ? `No matches. Choose ${customRowLabel} to type your own.`
               : 'No matches.'}
           </Text>
         ) : null}
@@ -187,7 +224,7 @@ export default function SearchablePicker(props: SearchablePickerProps) {
               pressed && styles.pressed,
             ]}
           >
-            <Text style={styles.otherText}>Other / Unlisted</Text>
+            <Text style={styles.otherText}>{customRowLabel}</Text>
           </Pressable>
         ) : null}
 
@@ -212,6 +249,9 @@ export default function SearchablePicker(props: SearchablePickerProps) {
 const styles = StyleSheet.create({
   panel: {
     flex: 1,
+  },
+  gutter: {
+    paddingHorizontal: 20,
   },
   header: {
     flexDirection: 'row',
@@ -258,6 +298,7 @@ const styles = StyleSheet.create({
   list: {
     paddingTop: 10,
     paddingBottom: 30,
+    paddingHorizontal: 20,
   },
   row: {
     minHeight: 48,

@@ -514,7 +514,7 @@ function OrchardScreen({
         incoming === 0
           ? `This file has no plants. Importing it will permanently delete all ${current} ${
               current === 1 ? 'plant' : 'plants'
-            } on this iPhone.`
+            } on this device.`
           : `Replace all current records with ${incoming} ${
               incoming === 1 ? 'plant' : 'plants'
             } (and ${outcome.activityCount} seasonal ${

@@ -44,11 +44,11 @@ export default function SettingsModal(props: SettingsModalProps) {
       <View style={[styles.container, { paddingTop: insets.top + 16 }]}>
         <View style={styles.header}>
           <Text accessibilityRole="header" style={styles.heading}>
-            Settings
+            More
           </Text>
           <Text style={styles.subheading}>
             {plantCount === 1 ? '1 plant saved' : `${plantCount} plants saved`}{' '}
-            on this iPhone
+            on this device
           </Text>
         </View>
 
@@ -79,7 +79,7 @@ export default function SettingsModal(props: SettingsModalProps) {
               <View style={styles.rowText}>
                 <Text style={styles.rowLabel}>Export plant data (CSV)</Text>
                 <Text style={styles.rowHint}>
-                  Share a copy of every plant and its seasonal activities.
+                  Save a copy of every plant and its seasonal activities…
                 </Text>
               </View>
               {isExporting ? (
@@ -118,7 +118,7 @@ export default function SettingsModal(props: SettingsModalProps) {
               <View style={styles.rowText}>
                 <Text style={styles.rowLabel}>Import plant data (CSV)</Text>
                 <Text style={styles.rowHint}>
-                  Replaces every plant on this iPhone with the plants in the
+                  Replaces every plant on this device with the plants in the
                   file.
                 </Text>
               </View>
@@ -136,10 +136,6 @@ export default function SettingsModal(props: SettingsModalProps) {
             </Pressable>
           </View>
 
-          <Text style={styles.warning}>
-            Import replaces your plant records. Export a copy first if you are
-            not sure.
-          </Text>
         </ScrollView>
 
         <View style={[styles.footer, { paddingBottom: insets.bottom + 14 }]}>
@@ -151,7 +147,7 @@ export default function SettingsModal(props: SettingsModalProps) {
               pressed && styles.pressed,
             ]}
           >
-            <Text style={styles.closeText}>Close</Text>
+            <Text style={styles.closeText}>Back to map</Text>
           </Pressable>
         </View>
       </View>
@@ -215,12 +211,6 @@ const styles = StyleSheet.create({
     marginTop: 3,
     fontSize: 13,
     color: '#595959',
-    lineHeight: 18,
-  },
-  warning: {
-    marginTop: 10,
-    fontSize: 13,
-    color: '#8a5300',
     lineHeight: 18,
   },
   footer: {

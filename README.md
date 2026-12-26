@@ -14,10 +14,11 @@ iPlanted is a single-screen iPhone app for a home orchard. It stores plants in a
 
 - **Add** places a new plant by tapping the map.
 - **Explore** filters by category, common name, this month or next month, and seasonal activities, then shows only the matching pins.
-- **Locate** centres the map on your current location.
-- **Settings** exports and imports the CSV.
+- **More** exports and imports the CSV.
 
-Each plant has three independent identification fields: category, common species and variety. At least one is required. The optional planted date is a local calendar date. Pollination type, an Other pollination description, pollination group, rootstock and notes are optional.
+The map has a round compass button at the top left that centres the map on your current location.
+
+Each plant has three independent identification fields: category, common name and variety. At least one is required. The optional planted date is a local calendar date. Pollination type, an Other pollination description, pollination group, rootstock and notes are optional.
 
 There are no accounts, no server, no photos and no analytics. All data stays on the phone.
 
@@ -57,7 +58,8 @@ npx expo-doctor
 - Typical phone GPS accuracy outdoors is about 3 to 10 m, and it is worse under tree canopy. The app shows the reported accuracy and lets you tap to refine.
 - There is no map clustering. Very close pins can overlap.
 - Explore filters use category, common name and seasonal activities. There is no variety search.
-- Schema version 3 resets the test tables on purpose, so records saved in earlier Expo Go previews are gone after the upgrade.
+- Schema version 4 resets the test tables on purpose, so records saved in earlier Expo Go previews are gone after the upgrade. Later versions must preserve real orchard data.
+- There are 4 categories with 87 bundled species: Fruit (40), Nut (9), Berries (24) and Other (14).
 
 ## CSV format (version 3)
 
@@ -80,7 +82,8 @@ id,category,species_common,variety,planted_date,latitude,longitude,accuracy_m,lo
 
 - The header row must be exactly the 22 columns above, in this order. Anything else, including an older 14- or 20-column file, is refused as "not an iPlanted CSV file".
 - The whole file is checked before the database is touched. Bad rows are refused with a short message and up to five row hints, for example `Row 4: Apple belongs under Fruit, not Nut.`
-- Checks: unique non-empty `id`; at least one of category, common species or variety; a known category; a species that matches its category; a real `planted_date`; latitude in -90 to 90 and longitude in -180 to 180; `location_source` of `gps` or `manual`; no `accuracy_m` on a manual position; months from 1 to 12 with no repeats; valid `created_at` and `updated_at` times; a `pollination_type` from the 10 labels; no `pollination_type_other` text unless the type is `Other`.
+- An older CSV that uses the removed categories `Vines` or `Herbs and spices` is refused cleanly with "Some plants have an unrecognised category." Nothing is imported.
+- Checks: unique non-empty `id`; at least one of category, common name or variety; a known category (`Fruit`, `Nut`, `Berries` or `Other`); a species that matches its category; a real `planted_date`; latitude in -90 to 90 and longitude in -180 to 180; `location_source` of `gps` or `manual`; no `accuracy_m` on a manual position; months from 1 to 12 with no repeats; valid `created_at` and `updated_at` times; a `pollination_type` from the 10 labels; no `pollination_type_other` text unless the type is `Other`.
 - A valid file asks for confirmation, then **deletes every plant and activity and inserts the file**, all inside one transaction. If anything fails, the old records come back unchanged.
 - A file with only the header row is valid. It replaces your plants with an empty list, so the warning says so first.
 

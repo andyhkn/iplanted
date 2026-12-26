@@ -19,7 +19,7 @@ export async function exportPlantsCsv(
   await file.write(buildPlantsCsv(plants));
 
   if (!(await Sharing.isAvailableAsync())) {
-    throw new Error('The share sheet is not available on this iPhone.');
+    throw new Error('The share sheet is not available on this device.');
   }
 
   await Sharing.shareAsync(file.uri, {

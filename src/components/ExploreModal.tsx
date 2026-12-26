@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import {
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
@@ -29,8 +30,21 @@ import {
 } from '../domain/exploreFilter';
 import type { PlantRecord } from '../domain/plant';
 import { ORCHARD_CATEGORIES } from '../domain/taxonomy';
-import { useReduceMotion } from '../hooks/useReduceMotion';
+import { useTheme } from '../theme/ThemeProvider';
+import { useTextScale } from '../theme/useTextScale';
+import {
+  PRESSED_OPACITY,
+  radii,
+  spacing,
+  typography,
+} from '../theme/tokens';
 import { ACTIVITY_SYMBOLS } from './activitySymbols';
+import Button from './ui/Button';
+import ListRow from './ui/ListRow';
+import ModalHeader from './ui/ModalHeader';
+import ModalScreen from './ui/ModalScreen';
+import SectionHeader from './ui/SectionHeader';
+import SelectField from './ui/SelectField';
 
 export interface ExploreModalProps {
   /** The filter that is applied to the map right now. */
@@ -47,7 +61,8 @@ function monthLabel(month: number): string {
 export default function ExploreModal(props: ExploreModalProps) {
   const { filter, plants, onApply, onClose } = props;
   const insets = useSafeAreaInsets();
-  const reduceMotion = useReduceMotion();
+  const { colors, overlay } = useTheme();
+  const { isLargeText, isAccessibilityText, isXXLText } = useTextScale();
 
   const [draft, setDraft] = useState<ExploreFilter>(() =>
     cloneExploreFilter(filter),
@@ -75,6 +90,12 @@ export default function ExploreModal(props: ExploreModalProps) {
         : `Showing plants with any chosen activity in ${activeMonthLabel}.`;
   const changed = !exploreFiltersEqual(draft, filter);
   const filtered = isExploreFilterActive(draft);
+
+  const cellWidth: StyleProp<ViewStyle> = isXXLText
+    ? styles.cellFull
+    : isLargeText
+      ? styles.cellHalf
+      : styles.cellThird;
 
   function chooseCategory(category: string | null) {
     setDraft((current) => {
@@ -127,552 +148,443 @@ export default function ExploreModal(props: ExploreModalProps) {
   }
 
   return (
-    <Modal
-      visible
-      animationType={reduceMotion ? 'none' : 'slide'}
-      presentationStyle="fullScreen"
-      onRequestClose={onClose}
-    >
-      <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
-        <View style={[styles.header, styles.padded]}>
-          <View style={styles.headerButton} />
-          <Text accessibilityRole="header" style={styles.heading}>
-            Explore
-          </Text>
-          <View style={styles.headerButton} />
-        </View>
+    <ModalScreen onRequestClose={onClose} topSpacing={spacing[8]}>
+      <ModalHeader title="Explore" style={styles.headerSpacer} />
 
-        {speciesOpen ? (
-          <View style={styles.flex}>
-            <View style={[styles.header, styles.padded]}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setSpeciesOpen(false)}
-                style={styles.headerButton}
-              >
-                <Text style={styles.headerButtonText}>Back</Text>
-              </Pressable>
-              <Text accessibilityRole="header" style={styles.heading}>
-                Common name
-              </Text>
-              <View style={styles.headerButton} />
-            </View>
+      {speciesOpen ? (
+        <View style={styles.flex}>
+          <ModalHeader
+            title="Common name"
+            onBack={() => setSpeciesOpen(false)}
+            style={styles.headerSpacer}
+          />
 
-            <ScrollView
-              contentContainerStyle={[
-                styles.speciesList,
-                { paddingBottom: insets.bottom + 30 },
-              ]}
+          <ScrollView
+            contentContainerStyle={[
+              styles.speciesList,
+              { paddingBottom: insets.bottom + spacing[30] },
+            ]}
+          >
+            <ListRow
+              selected={draft.speciesCommon === null}
+              accessibilityState={{ selected: draft.speciesCommon === null }}
+              onPress={() => chooseSpecies(null)}
+              style={styles.speciesRow}
             >
+              <Text style={[styles.pickerRowText, { color: colors.textPrimary }]}>
+                All
+              </Text>
+              {draft.speciesCommon === null ? (
+                <Text style={[styles.tick, { color: colors.primary }]}>
+                  Selected
+                </Text>
+              ) : null}
+            </ListRow>
+            {speciesOptions.map((option) => {
+              const selected =
+                draft.speciesCommon !== null &&
+                draft.speciesCommon.toLowerCase() === option.toLowerCase();
+              return (
+                <ListRow
+                  key={option}
+                  selected={selected}
+                  accessibilityState={{ selected }}
+                  onPress={() => chooseSpecies(option)}
+                  style={styles.speciesRow}
+                >
+                  <Text
+                    style={[styles.pickerRowText, { color: colors.textPrimary }]}
+                  >
+                    {option}
+                  </Text>
+                  {selected ? (
+                    <Text style={[styles.tick, { color: colors.primary }]}>
+                      Selected
+                    </Text>
+                  ) : null}
+                </ListRow>
+              );
+            })}
+            {speciesOptions.length === 0 ? (
+              <Text style={[styles.empty, { color: colors.textMuted }]}>
+                No common names for this category yet.
+              </Text>
+            ) : null}
+          </ScrollView>
+        </View>
+      ) : (
+        <>
+          <ScrollView contentContainerStyle={styles.body}>
+            <SectionHeader title="Find plants" style={styles.sectionTitle} />
+
+            <Text style={[styles.label, { color: colors.textSecondary }]}>
+              By category
+            </Text>
+
+            <View style={styles.chipRow}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityState={{ selected: draft.speciesCommon === null }}
-                onPress={() => chooseSpecies(null)}
+                accessibilityState={{ selected: draft.category === null }}
+                onPress={() => chooseCategory(null)}
                 style={({ pressed }) => [
-                  styles.speciesRow,
-                  draft.speciesCommon === null && styles.pickerRowSelected,
+                  styles.chip,
+                  {
+                    borderColor: colors.borderControl,
+                    backgroundColor: colors.surfaceSubtle,
+                  },
+                  draft.category === null && {
+                    backgroundColor: colors.primary,
+                    borderColor: colors.primary,
+                  },
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.pickerRowText}>All</Text>
-                {draft.speciesCommon === null ? (
-                  <Text style={styles.tick}>Selected</Text>
-                ) : null}
+                <Text
+                  style={[
+                    styles.chipText,
+                    { color: colors.textPrimary },
+                    draft.category === null && { color: overlay.onDark },
+                  ]}
+                >
+                  All
+                </Text>
               </Pressable>
-              {speciesOptions.map((option) => {
+              {ORCHARD_CATEGORIES.map((category) => {
                 const selected =
-                  draft.speciesCommon !== null &&
-                  draft.speciesCommon.toLowerCase() === option.toLowerCase();
+                  draft.category !== null &&
+                  draft.category.toLowerCase() === category.toLowerCase();
                 return (
                   <Pressable
-                    key={option}
+                    key={category}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
-                    onPress={() => chooseSpecies(option)}
+                    onPress={() => chooseCategory(category)}
                     style={({ pressed }) => [
-                      styles.speciesRow,
-                      selected && styles.pickerRowSelected,
+                      styles.chip,
+                      {
+                        borderColor: colors.borderControl,
+                        backgroundColor: colors.surfaceSubtle,
+                      },
+                      selected && {
+                        backgroundColor: colors.primary,
+                        borderColor: colors.primary,
+                      },
                       pressed && styles.pressed,
                     ]}
                   >
-                    <Text style={styles.pickerRowText}>{option}</Text>
-                    {selected ? (
-                      <Text style={styles.tick}>Selected</Text>
-                    ) : null}
+                    <Text
+                      style={[
+                        styles.chipText,
+                        { color: colors.textPrimary },
+                        selected && { color: overlay.onDark },
+                      ]}
+                    >
+                      {category}
+                    </Text>
                   </Pressable>
                 );
               })}
-              {speciesOptions.length === 0 ? (
-                <Text style={styles.empty}>
-                  No common names for this category yet.
-                </Text>
-              ) : null}
-            </ScrollView>
-          </View>
-        ) : (
-          <>
-        <ScrollView contentContainerStyle={styles.body}>
-          <Text accessibilityRole="header" style={styles.sectionTitle}>
-            Find plants
-          </Text>
+            </View>
 
-          <Text style={styles.label}>By category</Text>
+            <Text style={[styles.label, { color: colors.textSecondary }]}>
+              By name
+            </Text>
 
-          <View style={styles.chipRow}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: draft.category === null }}
-              onPress={() => chooseCategory(null)}
-              style={({ pressed }) => [
-                styles.chip,
-                draft.category === null && styles.chipSelected,
-                pressed && styles.pressed,
+            <SelectField
+              value={draft.speciesCommon}
+              placeholder="All"
+              accessibilityLabel="Filter by common name"
+              onPress={() => setSpeciesOpen(true)}
+              style={styles.selectField}
+            />
+
+            <SectionHeader
+              title="Seasonal activities"
+              style={styles.sectionTitle}
+            />
+
+            <View
+              style={[
+                styles.segmented,
+                isAccessibilityText && styles.segmentedStacked,
               ]}
             >
-              <Text
-                style={[
-                  styles.chipText,
-                  draft.category === null && styles.chipTextSelected,
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: draft.monthChoice === 'this' }}
+                onPress={() => chooseMonth('this')}
+                style={({ pressed }) => [
+                  styles.segment,
+                  {
+                    borderColor: colors.borderControl,
+                    backgroundColor: colors.surfaceSubtle,
+                  },
+                  draft.monthChoice === 'this' && {
+                    backgroundColor: colors.primary,
+                    borderColor: colors.primary,
+                  },
+                  pressed && styles.pressed,
                 ]}
               >
-                All
-              </Text>
-            </Pressable>
-            {ORCHARD_CATEGORIES.map((category) => {
-              const selected =
-                draft.category !== null &&
-                draft.category.toLowerCase() === category.toLowerCase();
-              return (
-                <Pressable
-                  key={category}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  onPress={() => chooseCategory(category)}
-                  style={({ pressed }) => [
-                    styles.chip,
-                    selected && styles.chipSelected,
-                    pressed && styles.pressed,
+                <Text
+                  style={[
+                    styles.segmentText,
+                    { color: colors.textPrimary },
+                    draft.monthChoice === 'this' && { color: overlay.onDark },
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      selected && styles.chipTextSelected,
-                    ]}
-                  >
-                    {category}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+                  {`This month (${thisLabel})`}
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: draft.monthChoice === 'next' }}
+                onPress={() => chooseMonth('next')}
+                style={({ pressed }) => [
+                  styles.segment,
+                  {
+                    borderColor: colors.borderControl,
+                    backgroundColor: colors.surfaceSubtle,
+                  },
+                  draft.monthChoice === 'next' && {
+                    backgroundColor: colors.primary,
+                    borderColor: colors.primary,
+                  },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.segmentText,
+                    { color: colors.textPrimary },
+                    draft.monthChoice === 'next' && { color: overlay.onDark },
+                  ]}
+                >
+                  {`Next month (${nextLabel})`}
+                </Text>
+              </Pressable>
+            </View>
 
-          <Text style={styles.label}>By name</Text>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: false }}
-            onPress={() => setSpeciesOpen(true)}
-            style={({ pressed }) => [
-              styles.selectButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text
-              style={
-                draft.speciesCommon !== null ? styles.valueText : styles.placeholder
-              }
-            >
-              {draft.speciesCommon ?? 'All'}
-            </Text>
-            {draft.speciesCommon !== null ? (
-              <Text style={styles.changeText}>Change</Text>
+            {seasonalHint !== null ? (
+              <Text style={[styles.hint, { color: colors.textMuted }]}>
+                {seasonalHint}
+              </Text>
             ) : null}
-          </Pressable>
 
-          <Text accessibilityRole="header" style={styles.sectionTitle}>
-            Seasonal activities
-          </Text>
-
-          <View style={styles.segmented}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: draft.monthChoice === 'this' }}
-              onPress={() => chooseMonth('this')}
-              style={({ pressed }) => [
-                styles.segment,
-                draft.monthChoice === 'this' && styles.segmentSelected,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.segmentText,
-                  draft.monthChoice === 'this' && styles.segmentTextSelected,
-                ]}
-              >
-                {`This month (${thisLabel})`}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: draft.monthChoice === 'next' }}
-              onPress={() => chooseMonth('next')}
-              style={({ pressed }) => [
-                styles.segment,
-                draft.monthChoice === 'next' && styles.segmentSelected,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.segmentText,
-                  draft.monthChoice === 'next' && styles.segmentTextSelected,
-                ]}
-              >
-                {`Next month (${nextLabel})`}
-              </Text>
-            </Pressable>
-          </View>
-
-          {seasonalHint !== null ? (
-            <Text style={styles.hint}>{seasonalHint}</Text>
-          ) : null}
-
-          <View style={styles.tiles}>
-            {ACTIVITY_TYPES.map((type) => {
-              const selected = draft.activities.includes(type);
-              return (
-                <View key={type} style={styles.cell}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={ACTIVITY_LABELS[type]}
-                    onPress={() => toggleActivity(type)}
-                    style={({ pressed }) => [
-                      styles.tile,
-                      selected && styles.tileSelected,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <SymbolView
-                      name={ACTIVITY_SYMBOLS[type]}
-                      size={22}
-                      tintColor={selected ? '#ffffff' : '#1b5e20'}
-                      accessibilityElementsHidden
-                      importantForAccessibility="no"
-                    />
-                    <Text
-                      style={[
-                        styles.tileText,
-                        selected && styles.tileTextSelected,
+            <View style={styles.tiles}>
+              {ACTIVITY_TYPES.map((type) => {
+                const selected = draft.activities.includes(type);
+                return (
+                  <View key={type} style={[styles.cell, cellWidth]}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={ACTIVITY_LABELS[type]}
+                      onPress={() => toggleActivity(type)}
+                      style={({ pressed }) => [
+                        styles.tile,
+                        selected && { backgroundColor: colors.primary },
+                        pressed && styles.pressed,
                       ]}
                     >
-                      {ACTIVITY_LABELS[type]}
-                    </Text>
-                  </Pressable>
-                </View>
-              );
-            })}
-          </View>
+                      <SymbolView
+                        name={ACTIVITY_SYMBOLS[type]}
+                        size={22}
+                        tintColor={selected ? overlay.onDark : colors.primary}
+                        accessibilityElementsHidden
+                        importantForAccessibility="no"
+                      />
+                      <Text
+                        style={[
+                          styles.tileText,
+                          { color: colors.primary },
+                          selected && { color: overlay.onDark },
+                        ]}
+                      >
+                        {ACTIVITY_LABELS[type]}
+                      </Text>
+                    </Pressable>
+                  </View>
+                );
+              })}
+            </View>
+          </ScrollView>
 
-
-        </ScrollView>
-        </>
-        )}
-
-        {!speciesOpen ? (
           <View
             style={[
               styles.footer,
-              styles.padded,
-              { paddingBottom: insets.bottom + 14 },
+              { borderTopColor: colors.borderDivider },
+              { paddingBottom: insets.bottom + spacing[14] },
             ]}
           >
-          <Text style={styles.count}>
-            {filtered
-              ? `${matchCount} of ${totalCount} plants match`
-              : `${totalCount} plants on the map`}
-          </Text>
-          <View style={styles.row}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={clearDraft}
-              style={({ pressed }) => [
-                styles.button,
-                styles.secondary,
-                pressed && styles.pressed,
-              ]}
+            <Text style={[styles.count, { color: colors.primary }]}>
+              {filtered
+                ? `${matchCount} of ${totalCount} plants match`
+                : `${totalCount} plants on the map`}
+            </Text>
+            <View
+              style={[styles.row, isAccessibilityText && styles.rowStacked]}
             >
-              <Text style={styles.secondaryText}>Clear filters</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => onApply(cloneExploreFilter(draft))}
-              style={({ pressed }) => [
-                styles.button,
-                styles.primary,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.primaryText}>
-                {changed ? 'Find plants on map' : 'Back to map'}
-              </Text>
-            </Pressable>
+              <Button
+                label="Clear filters"
+                variant="secondary"
+                onPress={clearDraft}
+                style={styles.footerButton}
+              />
+              <Button
+                label={changed ? 'Find plants on map' : 'Back to map'}
+                variant="primary"
+                onPress={() => onApply(cloneExploreFilter(draft))}
+                style={styles.footerButton}
+              />
+            </View>
           </View>
-          </View>
-        ) : null}
-      </View>
-    </Modal>
+        </>
+      )}
+    </ModalScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
   flex: {
     flex: 1,
   },
-  padded: {
-    paddingHorizontal: 20,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  headerButton: {
-    minWidth: 64,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  headerButtonText: {
-    fontSize: 16,
-    color: '#1b5e20',
-    fontWeight: '600',
-  },
-  heading: {
-    flex: 1,
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#1b2b1c',
-    textAlign: 'center',
+  headerSpacer: {
+    marginBottom: spacing[4],
   },
   body: {
-    paddingHorizontal: 20,
-    paddingBottom: 20,
+    paddingHorizontal: spacing[20],
+    paddingBottom: spacing[20],
   },
   speciesList: {
-    paddingTop: 4,
+    paddingTop: spacing[4],
   },
   speciesRow: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#d6d6d6',
+    paddingHorizontal: spacing[20],
   },
   empty: {
-    fontSize: 14,
-    color: '#555',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    ...typography.small,
+    paddingHorizontal: spacing[20],
+    paddingVertical: spacing[12],
   },
   sectionTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#1b2b1c',
-    marginTop: 18,
+    marginTop: spacing[18],
   },
   label: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#222',
-    marginTop: 16,
-    marginBottom: 2,
+    ...typography.bodySmallStrong,
+    marginTop: spacing[16],
+    marginBottom: spacing[2],
   },
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 8,
+    gap: spacing[8],
+    marginTop: spacing[8],
   },
   chip: {
     minHeight: 44,
-    paddingHorizontal: 12,
-    borderRadius: 22,
+    paddingHorizontal: spacing[12],
+    borderRadius: radii[22],
     borderWidth: 1,
-    borderColor: '#b5b5b5',
-    backgroundColor: '#f7f7f7',
     justifyContent: 'center',
   },
-  chipSelected: {
-    backgroundColor: '#1b5e20',
-    borderColor: '#1b5e20',
-  },
   chipText: {
-    fontSize: 15,
-    color: '#222',
+    ...typography.bodySmall,
     fontWeight: '600',
   },
-  chipTextSelected: {
-    color: '#fff',
-  },
-  selectButton: {
-    minHeight: 48,
-    marginTop: 8,
-    borderWidth: 1,
-    borderColor: '#9a9a9a',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  valueText: {
-    flex: 1,
-    fontSize: 17,
-    color: '#111',
-  },
-  placeholder: {
-    flex: 1,
-    fontSize: 17,
-    color: '#595959',
-  },
-  changeText: {
-    fontSize: 14,
-    color: '#1b5e20',
-    fontWeight: '600',
-  },
-  pickerRowSelected: {
-    backgroundColor: '#e7f2e8',
+  selectField: {
+    marginTop: spacing[8],
   },
   pickerRowText: {
     flex: 1,
     flexShrink: 1,
-    fontSize: 16,
-    color: '#111',
+    ...typography.body,
   },
   tick: {
     flexShrink: 0,
-    marginLeft: 10,
-    fontSize: 13,
-    color: '#1b5e20',
-    fontWeight: '600',
+    marginLeft: spacing[10],
+    ...typography.footnoteStrong,
   },
   segmented: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 10,
+    gap: spacing[8],
+    marginTop: spacing[10],
+  },
+  segmentedStacked: {
+    flexDirection: 'column',
   },
   segment: {
     flex: 1,
     minHeight: 44,
-    borderRadius: 10,
+    borderRadius: radii[10],
     borderWidth: 1,
-    borderColor: '#b5b5b5',
-    backgroundColor: '#f7f7f7',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 6,
-  },
-  segmentSelected: {
-    backgroundColor: '#1b5e20',
-    borderColor: '#1b5e20',
+    paddingHorizontal: spacing[6],
+    paddingVertical: spacing[6],
   },
   segmentText: {
-    fontSize: 14,
+    ...typography.small,
     fontWeight: '600',
-    color: '#222',
     textAlign: 'center',
   },
-  segmentTextSelected: {
-    color: '#fff',
-  },
   hint: {
-    fontSize: 13,
-    color: '#555',
-    marginTop: 8,
-    lineHeight: 19,
+    ...typography.footnoteBody,
+    marginTop: spacing[8],
   },
   tiles: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginTop: 10,
-    marginHorizontal: -4,
+    marginTop: spacing[10],
+    marginHorizontal: -spacing[4],
   },
   cell: {
+    padding: spacing[4],
+  },
+  cellThird: {
     width: '33.333%',
-    padding: 4,
+  },
+  cellHalf: {
+    width: '50%',
+  },
+  cellFull: {
+    width: '100%',
   },
   tile: {
     minHeight: 68,
-    borderRadius: 12,
+    borderRadius: radii[12],
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-  },
-  tileSelected: {
-    backgroundColor: '#1b5e20',
-    borderRadius: 12,
+    gap: spacing[4],
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[6],
   },
   tileText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#1b5e20',
+    ...typography.footnoteStrong,
     textAlign: 'center',
-  },
-  tileTextSelected: {
-    color: '#fff',
   },
   footer: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#d6d6d6',
-    paddingTop: 10,
+    paddingTop: spacing[10],
+    paddingHorizontal: spacing[20],
   },
   count: {
-    fontSize: 14,
-    color: '#1b5e20',
+    ...typography.small,
     fontWeight: '600',
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: spacing[8],
   },
   row: {
     flexDirection: 'row',
-    gap: 10,
+    gap: spacing[10],
   },
-  button: {
+  rowStacked: {
+    flexDirection: 'column',
+  },
+  footerButton: {
     flex: 1,
-    minHeight: 48,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-  },
-  primary: {
-    backgroundColor: '#1b5e20',
-  },
-  primaryText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  secondary: {
-    backgroundColor: '#e7f2e8',
-    borderWidth: 1,
-    borderColor: '#1b5e20',
-  },
-  secondaryText: {
-    color: '#1b5e20',
-    fontSize: 16,
-    fontWeight: '600',
-    textAlign: 'center',
   },
   pressed: {
-    opacity: 0.6,
+    opacity: PRESSED_OPACITY,
   },
 });

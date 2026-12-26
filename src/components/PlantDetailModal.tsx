@@ -1,6 +1,4 @@
 import {
-  Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -19,8 +17,13 @@ import {
   formatPollinationType,
   isPollinationPopulated,
 } from '../domain/pollination';
-import { useReduceMotion } from '../hooks/useReduceMotion';
+import { useTheme } from '../theme/ThemeProvider';
+import { useTextScale } from '../theme/useTextScale';
+import { spacing, tabularNums, typography } from '../theme/tokens';
 import { ACTIVITY_SYMBOLS } from './activitySymbols';
+import Button from './ui/Button';
+import ModalScreen from './ui/ModalScreen';
+import SectionHeader from './ui/SectionHeader';
 
 export interface PlantDetailModalProps {
   plant: PlantRecord | null;
@@ -30,36 +33,11 @@ export interface PlantDetailModalProps {
   onDelete: (plant: PlantRecord) => void;
 }
 
-function Field({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.field} accessible accessibilityLabel={`${label}: ${value}`}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      <Text style={styles.fieldValue}>{value}</Text>
-    </View>
-  );
-}
-
-function Section({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <View style={styles.section}>
-      <Text accessibilityRole="header" style={styles.sectionTitle}>
-        {title}
-      </Text>
-      {children}
-    </View>
-  );
-}
-
 export default function PlantDetailModal(props: PlantDetailModalProps) {
   const { plant, onClose, onEdit, onAdjustLocation, onDelete } = props;
   const insets = useSafeAreaInsets();
-  const reduceMotion = useReduceMotion();
+  const { colors } = useTheme();
+  const { isAccessibilityText } = useTextScale();
 
   const savedActivities =
     plant === null
@@ -75,265 +53,251 @@ export default function PlantDetailModal(props: PlantDetailModalProps) {
   const showOtherDetails =
     showPollination || showGroup || showRootstock || showNotes;
 
+  function renderField(label: string, value: string) {
+    return (
+      <View
+        key={label}
+        style={styles.field}
+        accessible
+        accessibilityLabel={`${label}: ${value}`}
+      >
+        <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+          {label}
+        </Text>
+        <Text style={[styles.fieldValue, { color: colors.textPrimary }]}>
+          {value}
+        </Text>
+      </View>
+    );
+  }
+
+  function renderActions() {
+    if (plant === null) {
+      return null;
+    }
+    return (
+      <View
+        style={
+          isAccessibilityText ? styles.actionsInline : styles.actionsPinned
+        }
+      >
+        <Button
+          label="Edit"
+          variant="primary"
+          onPress={() => onEdit(plant.id)}
+        />
+        <Button
+          label="Adjust Location"
+          variant="secondary"
+          onPress={() => onAdjustLocation(plant.id)}
+        />
+        <Button
+          label="Delete"
+          variant="destructive"
+          onPress={() => onDelete(plant)}
+        />
+        <Button label="Back to map" variant="neutral" onPress={onClose} />
+      </View>
+    );
+  }
+
   return (
-    <Modal
-      visible={plant !== null}
-      animationType={reduceMotion ? 'none' : 'slide'}
-      presentationStyle="fullScreen"
-      onRequestClose={onClose}
-    >
-      <View style={[styles.container, { paddingTop: insets.top + 16 }]}>
-        {plant !== null ? (
-          <>
-            <Text accessibilityRole="header" style={styles.heading}>
-              {getDetailTitle(plant)}
-            </Text>
+    <ModalScreen onRequestClose={onClose} topSpacing={spacing[16]}>
+      {plant !== null ? (
+        <>
+          <Text
+            accessibilityRole="header"
+            style={[styles.heading, { color: colors.textHeading }]}
+          >
+            {getDetailTitle(plant)}
+          </Text>
 
-            <ScrollView
-              style={styles.scroller}
-              contentContainerStyle={styles.scroll}
-            >
-              <Section title="Planted on">
-                <Text style={styles.plantedDate}>
-                  {plant.planted_date ?? 'Unknown'}
-                </Text>
-              </Section>
+          <ScrollView
+            style={styles.scroller}
+            contentContainerStyle={[
+              styles.scroll,
+              !isAccessibilityText && {
+                paddingBottom: insets.bottom + spacing[14],
+              },
+            ]}
+          >
+            <View style={styles.section}>
+              <SectionHeader
+                title="Planted on"
+                size="small"
+                style={styles.sectionTitle}
+              />
+              <Text
+                style={[
+                  styles.plantedDate,
+                  { color: colors.textPrimary },
+                  tabularNums,
+                ]}
+              >
+                {plant.planted_date ?? 'Unknown'}
+              </Text>
+            </View>
 
-              {savedActivities.length > 0 ? (
-                <Section title="Seasonal activities">
-                  {savedActivities.map((type) => {
-                    const months = formatMonthSummary(plant.activities[type]);
-                    return (
-                      <View
-                        key={type}
-                        style={styles.activityRow}
-                        accessible
-                        accessibilityLabel={`${ACTIVITY_LABELS[type]}: ${months}`}
-                      >
-                        <SymbolView
-                          name={ACTIVITY_SYMBOLS[type]}
-                          size={18}
-                          tintColor="#1b5e20"
-                          style={styles.activityIcon}
-                          accessibilityElementsHidden
-                          importantForAccessibility="no"
-                        />
-                        <View style={styles.activityColumn}>
-                          <Text style={styles.activityLabel}>
-                            {ACTIVITY_LABELS[type]}
-                          </Text>
-                          <Text style={styles.activityMonths}>{months}</Text>
-                        </View>
+            {savedActivities.length > 0 ? (
+              <View style={styles.section}>
+                <SectionHeader
+                  title="Seasonal activities"
+                  size="small"
+                  style={styles.sectionTitle}
+                />
+                {savedActivities.map((type) => {
+                  const months = formatMonthSummary(plant.activities[type]);
+                  return (
+                    <View
+                      key={type}
+                      style={styles.activityRow}
+                      accessible
+                      accessibilityLabel={`${ACTIVITY_LABELS[type]}: ${months}`}
+                    >
+                      <SymbolView
+                        name={ACTIVITY_SYMBOLS[type]}
+                        size={18}
+                        tintColor={colors.primary}
+                        style={styles.activityIcon}
+                        accessibilityElementsHidden
+                        importantForAccessibility="no"
+                      />
+                      <View style={styles.activityColumn}>
+                        <Text
+                          style={[
+                            styles.activityLabel,
+                            { color: colors.textPrimary },
+                          ]}
+                        >
+                          {ACTIVITY_LABELS[type]}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.activityMonths,
+                            { color: colors.primary },
+                          ]}
+                        >
+                          {months}
+                        </Text>
                       </View>
-                    );
-                  })}
-                </Section>
-              ) : null}
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
 
-              {showOtherDetails ? (
-                <Section title="Other details">
-                  {showPollination ? (
-                    <Field
-                      label="Pollination type"
-                      value={formatPollinationType(
+            {showOtherDetails ? (
+              <View style={styles.section}>
+                <SectionHeader
+                  title="Other details"
+                  size="small"
+                  style={styles.sectionTitle}
+                />
+                {showPollination
+                  ? renderField(
+                      'Pollination type',
+                      formatPollinationType(
                         plant.pollination_type,
                         plant.pollination_type_other,
-                      )}
-                    />
-                  ) : null}
-                  {showGroup ? (
-                    <Field
-                      label="Pollination group"
-                      value={plant.pollination_group ?? ''}
-                    />
-                  ) : null}
-                  {showRootstock ? (
-                    <Field label="Rootstock" value={plant.rootstock ?? ''} />
-                  ) : null}
-                  {showNotes ? (
-                    <Field label="Notes" value={plant.notes ?? ''} />
-                  ) : null}
-                </Section>
-              ) : null}
-            </ScrollView>
+                      ),
+                    )
+                  : null}
+                {showGroup
+                  ? renderField(
+                      'Pollination group',
+                      plant.pollination_group ?? '',
+                    )
+                  : null}
+                {showRootstock
+                  ? renderField('Rootstock', plant.rootstock ?? '')
+                  : null}
+                {showNotes ? renderField('Notes', plant.notes ?? '') : null}
+              </View>
+            ) : null}
 
+            {/* At accessibility text sizes the buttons scroll with the details
+                so they cannot use up the whole screen. */}
+            {isAccessibilityText ? renderActions() : null}
+          </ScrollView>
+
+          {!isAccessibilityText ? (
             <View
-              style={[styles.actions, { paddingBottom: insets.bottom + 14 }]}
+              style={[styles.actions, { paddingBottom: insets.bottom + spacing[14] }]}
             >
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => onEdit(plant.id)}
-                style={({ pressed }) => [
-                  styles.button,
-                  styles.primary,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.primaryText}>Edit</Text>
-              </Pressable>
-
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => onAdjustLocation(plant.id)}
-                style={({ pressed }) => [
-                  styles.button,
-                  styles.secondary,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.secondaryText}>Adjust Location</Text>
-              </Pressable>
-
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => onDelete(plant)}
-                style={({ pressed }) => [
-                  styles.button,
-                  styles.destructive,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.destructiveText}>Delete</Text>
-              </Pressable>
-
-              <Pressable
-                accessibilityRole="button"
-                onPress={onClose}
-                style={({ pressed }) => [
-                  styles.button,
-                  styles.close,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.closeText}>Back to map</Text>
-              </Pressable>
+              {renderActions()}
             </View>
-          </>
-        ) : null}
-      </View>
-    </Modal>
+          ) : null}
+        </>
+      ) : null}
+    </ModalScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
   heading: {
-    fontSize: 30,
-    lineHeight: 36,
-    fontWeight: '700',
-    color: '#1b2b1c',
-    paddingHorizontal: 22,
-    marginBottom: 10,
+    ...typography.displayLarge,
+    paddingHorizontal: spacing[22],
+    marginBottom: spacing[10],
   },
   scroller: {
     flex: 1,
   },
   scroll: {
-    paddingHorizontal: 22,
-    paddingBottom: 16,
+    paddingHorizontal: spacing[22],
+    paddingBottom: spacing[16],
   },
   section: {
-    marginTop: 18,
+    marginTop: spacing[18],
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#1b2b1c',
-    marginBottom: 8,
+    marginBottom: spacing[8],
   },
   field: {
-    marginBottom: 12,
+    marginBottom: spacing[12],
   },
   fieldLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#3d3d3d',
-    marginBottom: 4,
+    ...typography.bodySmallStrong,
+    marginBottom: spacing[4],
   },
   fieldValue: {
-    fontSize: 17,
-    color: '#222',
+    ...typography.bodyLarge,
     lineHeight: 23,
   },
   plantedDate: {
-    fontSize: 17,
-    color: '#222',
-    marginBottom: 4,
+    ...typography.bodyLarge,
+    marginBottom: spacing[4],
   },
   activityRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     minHeight: 36,
-    paddingVertical: 6,
+    paddingVertical: spacing[6],
   },
   activityIcon: {
-    width: 28,
+    width: spacing[28],
     marginTop: 1,
   },
   activityColumn: {
     flex: 1,
   },
   activityLabel: {
-    fontSize: 16,
-    color: '#222',
+    ...typography.body,
   },
   activityMonths: {
-    marginTop: 2,
-    fontSize: 15,
-    color: '#1b5e20',
+    marginTop: spacing[2],
+    ...typography.bodySmall,
     fontWeight: '600',
   },
   actions: {
-    gap: 9,
-    paddingTop: 8,
-    paddingHorizontal: 22,
+    gap: spacing[9],
+    paddingTop: spacing[8],
+    paddingHorizontal: spacing[22],
   },
-  button: {
-    minHeight: 48,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
+  actionsPinned: {
+    gap: spacing[9],
   },
-  primary: {
-    backgroundColor: '#1b5e20',
-  },
-  primaryText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  secondary: {
-    backgroundColor: '#e7f2e8',
-    borderWidth: 1,
-    borderColor: '#1b5e20',
-  },
-  secondaryText: {
-    color: '#1b5e20',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  destructive: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#a11414',
-  },
-  destructiveText: {
-    color: '#a11414',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  close: {
-    backgroundColor: '#f2f2f2',
-  },
-  closeText: {
-    color: '#333',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  pressed: {
-    opacity: 0.6,
+  actionsInline: {
+    gap: spacing[9],
+    marginTop: spacing[24],
   },
 });

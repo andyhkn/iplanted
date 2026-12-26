@@ -13,6 +13,7 @@ import {
   type PlantRecord,
 } from '../domain/plant';
 import { useReduceMotion } from '../hooks/useReduceMotion';
+import { useTheme } from '../theme/ThemeProvider';
 
 export type { Coordinates };
 
@@ -53,6 +54,7 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
 
     const mapRef = useRef<MapView | null>(null);
     const reduceMotion = useReduceMotion();
+    const { colors } = useTheme();
 
     // Build the first camera once. A changing key or region would remount the map.
     const [initialRegion] = useState<Region>(() => ({
@@ -115,7 +117,9 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
                   longitude: plant.longitude,
                 }}
                 title={getDisplayLabel(plant)}
-                pinColor={isAdjusting ? 'blue' : 'green'}
+                pinColor={
+                  isAdjusting ? colors.pinAdjusting : colors.pinDefault
+                }
                 stopPropagation
                 onPress={(event: MarkerPressEvent) => {
                   event.stopPropagation?.();
@@ -131,7 +135,7 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
               identifier="candidate"
               coordinate={candidate}
               title="New plant position"
-              pinColor="red"
+              pinColor={colors.pinCandidate}
               stopPropagation
             />
           ) : null}

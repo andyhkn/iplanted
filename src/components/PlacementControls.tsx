@@ -1,7 +1,23 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
+
+import { useTheme } from '../theme/ThemeProvider';
+import { useTextScale } from '../theme/useTextScale';
+import {
+  MIN_TOUCH_TARGET,
+  PRESSED_OPACITY,
+  radii,
+  spacing,
+  typography,
+} from '../theme/tokens';
 
 export type ControlMode = 'idle' | 'placing' | 'adjusting';
 
@@ -24,6 +40,8 @@ export interface PlacementControlsProps {
 
 export default function PlacementControls(props: PlacementControlsProps) {
   const insets = useSafeAreaInsets();
+  const { colors, overlay } = useTheme();
+  const { isAccessibilityText } = useTextScale();
   const {
     mode,
     hasCandidate,
@@ -51,10 +69,20 @@ export default function PlacementControls(props: PlacementControlsProps) {
     return `GPS position, about ${Math.round(candidateAccuracy)} m`;
   }
 
+  /** Prompt text and the location button share a row until text gets large. */
+  const rowStyle = isAccessibilityText ? styles.stackedRow : styles.row;
+  const rowTextStyle = isAccessibilityText
+    ? styles.stackedRowText
+    : styles.rowText;
+
   function locationRow() {
     return (
-      <View style={styles.darkLocationRow}>
-        <Text style={styles.darkLocationText}>Or use your current position</Text>
+      <View style={[styles.locationRow, rowStyle]}>
+        <Text
+          style={[styles.darkText, { color: overlay.onDark }, rowTextStyle]}
+        >
+          Or use your current position
+        </Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Use my location"
@@ -62,17 +90,85 @@ export default function PlacementControls(props: PlacementControlsProps) {
           disabled={isLocating}
           onPress={onUseMyLocation}
           style={({ pressed }) => [
-            styles.darkLocationButton,
+            styles.darkLink,
+            isAccessibilityText && styles.stackedLink,
             (pressed || isLocating) && styles.pressed,
           ]}
         >
           {isLocating ? (
-            <ActivityIndicator color="#5ce079" />
+            <ActivityIndicator color={overlay.accent} />
           ) : (
-            <Text style={styles.darkGreenText}>Use my location</Text>
+            <Text style={[styles.darkGreenText, { color: overlay.accent }]}>
+              Use my location
+            </Text>
           )}
         </Pressable>
       </View>
+    );
+  }
+
+  function topRow(label: string) {
+    return (
+      <View style={[styles.darkTopRow, rowStyle]}>
+        <Text style={[styles.darkText, { color: overlay.onDark }, rowTextStyle]}>
+          {label}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onCancel}
+          style={({ pressed }) => [
+            styles.darkLink,
+            isAccessibilityText && styles.stackedLink,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.darkGreenText, { color: overlay.accent }]}>
+            Cancel
+          </Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  function actionButton(
+    label: string,
+    icon: 'plus' | 'magnifyingglass' | 'ellipsis',
+    onPress: () => void,
+    accessibilityLabel: string,
+  ) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.action,
+          {
+            backgroundColor: colors.primaryTint,
+            borderColor: colors.primary,
+          },
+          isAccessibilityText && styles.actionStacked,
+          pressed && styles.pressed,
+        ]}
+      >
+        <SymbolView
+          name={icon}
+          size={24}
+          tintColor={colors.primary}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        />
+        <Text
+          numberOfLines={isAccessibilityText ? undefined : 2}
+          style={[
+            styles.actionLabel,
+            { color: colors.primary },
+            isAccessibilityText && styles.actionLabelStacked,
+          ]}
+        >
+          {label}
+        </Text>
+      </Pressable>
     );
   }
 
@@ -80,8 +176,15 @@ export default function PlacementControls(props: PlacementControlsProps) {
     <View
       style={[
         styles.panel,
-        (mode === 'placing' || mode === 'adjusting') && styles.darkPanel,
-        { paddingBottom: insets.bottom + 12 },
+        { backgroundColor: overlay.lightSurface },
+        (mode === 'placing' || mode === 'adjusting') && [
+          styles.darkPanel,
+          {
+            backgroundColor: overlay.darkSurface,
+            borderTopColor: overlay.darkBorder,
+          },
+        ],
+        { paddingBottom: insets.bottom + spacing[12] },
       ]}
     >
       {banner}
@@ -90,32 +193,23 @@ export default function PlacementControls(props: PlacementControlsProps) {
           {hasCandidate ? (
             <>
               {candidateText() !== null ? (
-                <Text style={styles.darkCandidate}>{candidateText()}</Text>
-              ) : null}
-              <View style={styles.darkTopRow}>
-                <Text style={styles.darkLocationText}>
-                  Update plant location
+                <Text style={[styles.darkCandidate, { color: overlay.accent }]}>
+                  {candidateText()}
                 </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={onCancel}
-                  style={({ pressed }) => [
-                    styles.darkLink,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.darkGreenText}>Cancel</Text>
-                </Pressable>
-              </View>
+              ) : null}
+              {topRow('Update plant location')}
               <Pressable
                 accessibilityRole="button"
                 onPress={onSaveLocation}
                 style={({ pressed }) => [
                   styles.darkContinue,
+                  { backgroundColor: overlay.primaryFill },
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.darkContinueText}>Save location</Text>
+                <Text style={[styles.darkContinueText, { color: overlay.onDark }]}>
+                  Save location
+                </Text>
               </Pressable>
             </>
           ) : (
@@ -126,10 +220,15 @@ export default function PlacementControls(props: PlacementControlsProps) {
                 onPress={onCancel}
                 style={({ pressed }) => [
                   styles.darkCancel,
+                  { backgroundColor: overlay.darkButtonMuted },
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.darkCancelButtonText}>Cancel</Text>
+                <Text
+                  style={[styles.darkCancelButtonText, { color: overlay.onDark }]}
+                >
+                  Cancel
+                </Text>
               </Pressable>
             </>
           )}
@@ -139,32 +238,23 @@ export default function PlacementControls(props: PlacementControlsProps) {
           {hasCandidate ? (
             <>
               {candidateText() !== null ? (
-                <Text style={styles.darkCandidate}>{candidateText()}</Text>
-              ) : null}
-              <View style={styles.darkTopRow}>
-                <Text style={styles.darkLocationText}>
-                  Continue adding plant
+                <Text style={[styles.darkCandidate, { color: overlay.accent }]}>
+                  {candidateText()}
                 </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={onCancel}
-                  style={({ pressed }) => [
-                    styles.darkLink,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.darkGreenText}>Cancel</Text>
-                </Pressable>
-              </View>
+              ) : null}
+              {topRow('Continue adding plant')}
               <Pressable
                 accessibilityRole="button"
                 onPress={onContinue}
                 style={({ pressed }) => [
                   styles.darkContinue,
+                  { backgroundColor: overlay.primaryFill },
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.darkContinueText}>Continue</Text>
+                <Text style={[styles.darkContinueText, { color: overlay.onDark }]}>
+                  Continue
+                </Text>
               </Pressable>
             </>
           ) : (
@@ -175,81 +265,26 @@ export default function PlacementControls(props: PlacementControlsProps) {
                 onPress={onCancel}
                 style={({ pressed }) => [
                   styles.darkCancel,
+                  { backgroundColor: overlay.darkButtonMuted },
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.darkCancelButtonText}>Cancel</Text>
+                <Text
+                  style={[styles.darkCancelButtonText, { color: overlay.onDark }]}
+                >
+                  Cancel
+                </Text>
               </Pressable>
             </>
           )}
         </>
       ) : (
-        <View style={styles.actionRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Add a plant"
-            onPress={onAdd}
-            style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-          >
-            <SymbolView
-              name="plus"
-              size={24}
-              tintColor="#1b5e20"
-              accessibilityElementsHidden
-              importantForAccessibility="no"
-            />
-            <Text
-              style={styles.actionLabel}
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.35}
-            >
-              Add
-            </Text>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Explore plants"
-            onPress={onExplore}
-            style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-          >
-            <SymbolView
-              name="magnifyingglass"
-              size={24}
-              tintColor="#1b5e20"
-              accessibilityElementsHidden
-              importantForAccessibility="no"
-            />
-            <Text
-              style={styles.actionLabel}
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.35}
-            >
-              Explore
-            </Text>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="More"
-            onPress={onSettings}
-            style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-          >
-            <SymbolView
-              name="ellipsis"
-              size={24}
-              tintColor="#1b5e20"
-              accessibilityElementsHidden
-              importantForAccessibility="no"
-            />
-            <Text
-              style={styles.actionLabel}
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.35}
-            >
-              More
-            </Text>
-          </Pressable>
+        <View
+          style={[styles.actionRow, isAccessibilityText && styles.actionColumn]}
+        >
+          {actionButton('Add', 'plus', onAdd, 'Add a plant')}
+          {actionButton('Explore', 'magnifyingglass', onExplore, 'Explore plants')}
+          {actionButton('More', 'ellipsis', onSettings, 'More')}
         </View>
       )}
     </View>
@@ -262,110 +297,118 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.94)',
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
+    paddingHorizontal: spacing[16],
+    paddingTop: spacing[12],
+    borderTopLeftRadius: radii[18],
+    borderTopRightRadius: radii[18],
   },
   darkPanel: {
-    backgroundColor: 'rgba(14, 18, 14, 0.88)',
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255, 255, 255, 0.18)',
   },
   // Dark placing and adjusting overlay
   darkCandidate: {
-    fontSize: 15,
-    color: '#5ce079',
-    fontWeight: '600',
+    ...typography.bodySmallStrong,
     textAlign: 'center',
-    marginBottom: 10,
+    marginBottom: spacing[10],
   },
   darkTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 12,
+    gap: spacing[12],
+    marginBottom: spacing[12],
   },
   darkLink: {
-    minHeight: 44,
-    minWidth: 44,
+    minHeight: MIN_TOUCH_TARGET,
+    minWidth: MIN_TOUCH_TARGET,
     alignItems: 'flex-end',
     justifyContent: 'center',
-    paddingHorizontal: 6,
+    paddingHorizontal: spacing[6],
+  },
+  stackedLink: {
+    alignSelf: 'flex-start',
+    alignItems: 'flex-start',
+    paddingHorizontal: 0,
   },
   darkContinue: {
     minHeight: 48,
-    borderRadius: 12,
+    borderRadius: radii[12],
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#2e7d32',
+    paddingHorizontal: spacing[10],
   },
   darkContinueText: {
-    color: '#fff',
-    fontSize: 17,
+    ...typography.bodyLarge,
     fontWeight: '700',
+    textAlign: 'center',
   },
   darkGreenText: {
-    color: '#5ce079',
-    fontSize: 16,
+    ...typography.body,
     fontWeight: '600',
+    textAlign: 'center',
   },
-  darkLocationRow: {
+  darkText: {
+    ...typography.body,
+  },
+  locationRow: {
+    gap: spacing[12],
+  },
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
   },
-  darkLocationText: {
+  stackedRow: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
+  rowText: {
     flex: 1,
-    color: '#fff',
-    fontSize: 16,
   },
-  darkLocationButton: {
-    minHeight: 44,
-    minWidth: 44,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    paddingHorizontal: 6,
+  stackedRowText: {
+    flexShrink: 1,
+    marginBottom: spacing[4],
   },
   darkCancel: {
     minHeight: 48,
-    marginTop: 12,
-    borderRadius: 12,
+    marginTop: spacing[12],
+    borderRadius: radii[12],
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
   },
   darkCancelButtonText: {
-    color: '#fff',
-    fontSize: 16,
+    ...typography.body,
     fontWeight: '600',
+    textAlign: 'center',
   },
   actionRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing[8],
+  },
+  actionColumn: {
+    flexDirection: 'column',
   },
   action: {
     flex: 1,
     minHeight: 58,
-    borderRadius: 12,
+    borderRadius: radii[12],
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    backgroundColor: '#e7f2e8',
+    gap: spacing[4],
     borderWidth: 1,
-    borderColor: '#1b5e20',
+    paddingHorizontal: spacing[8],
+    paddingVertical: spacing[6],
+  },
+  actionStacked: {
+    flexDirection: 'row',
+    flex: 0,
+    gap: spacing[10],
+    minHeight: MIN_TOUCH_TARGET,
   },
   actionLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#1b5e20',
+    ...typography.caption,
     textAlign: 'center',
   },
-  pressed: {
-    opacity: 0.6,
+  actionLabelStacked: {
+    flexShrink: 1,
   },
-  disabled: {
-    opacity: 0.45,
+  pressed: {
+    opacity: PRESSED_OPACITY,
   },
 });

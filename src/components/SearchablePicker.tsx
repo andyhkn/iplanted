@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -8,6 +7,12 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useTheme } from '../theme/ThemeProvider';
+import { radii, spacing, typography } from '../theme/tokens';
+import Button from './ui/Button';
+import ListRow from './ui/ListRow';
+import ModalHeader from './ui/ModalHeader';
 
 export interface SearchablePickerProps {
   title: string;
@@ -56,6 +61,7 @@ export default function SearchablePicker(props: SearchablePickerProps) {
     allowEmptyCustom = false,
   } = props;
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   const [query, setQuery] = useState('');
   const [customMode, setCustomMode] = useState(startInCustom);
   const [customText, setCustomText] = useState(customValue);
@@ -92,50 +98,53 @@ export default function SearchablePicker(props: SearchablePickerProps) {
     const canUse = allowEmptyCustom || trimmed.length > 0;
     return (
       <View style={styles.panel}>
-        <View style={[styles.header, styles.gutter]}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={closeCustom}
-            style={styles.headerButton}
-          >
-            <Text style={styles.headerButtonText}>Back</Text>
-          </Pressable>
-          <Text accessibilityRole="header" style={styles.heading}>
-            Other {title.toLowerCase()}
-          </Text>
-          <View style={styles.headerButton} />
-        </View>
+        <ModalHeader
+          title={`Other ${title.toLowerCase()}`}
+          onBack={closeCustom}
+          style={styles.header}
+        />
 
-        <View style={styles.gutter}>
-          <Text style={styles.label}>{title}</Text>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[
+            styles.gutter,
+            { paddingBottom: insets.bottom + spacing[20] },
+          ]}
+        >
+          <Text style={[styles.label, { color: colors.textSecondary }]}>
+            {title}
+          </Text>
           <TextInput
             value={customText}
             onChangeText={setCustomText}
             placeholder={customPlaceholder}
-            placeholderTextColor="#595959"
+            placeholderTextColor={colors.textMuted}
             accessibilityLabel={`Own ${title.toLowerCase()} name`}
             autoFocus
             autoCapitalize="words"
             autoCorrect={false}
             returnKeyType="done"
             clearButtonMode="while-editing"
-            style={styles.input}
-          />
-          <Text style={styles.hint}>{customHint}</Text>
-
-          <Pressable
-            accessibilityRole="button"
-            disabled={!canUse}
-            accessibilityState={{ disabled: !canUse }}
-            onPress={() => onSelect(trimmed.length > 0 ? trimmed : null)}
-            style={({ pressed }) => [
-              styles.useButton,
-              (pressed || !canUse) && styles.pressed,
+            style={[
+              styles.input,
+              {
+                borderColor: colors.borderInput,
+                color: colors.textPrimary,
+              },
             ]}
-          >
-            <Text style={styles.useButtonText}>{customConfirmLabel}</Text>
-          </Pressable>
-        </View>
+          />
+          <Text style={[styles.hint, { color: colors.textMuted }]}>
+            {customHint}
+          </Text>
+
+          <Button
+            label={customConfirmLabel}
+            size="lg"
+            disabled={!canUse}
+            onPress={() => onSelect(trimmed.length > 0 ? trimmed : null)}
+            style={styles.useButton}
+          />
+        </ScrollView>
       </View>
     );
   }
@@ -145,19 +154,7 @@ export default function SearchablePicker(props: SearchablePickerProps) {
 
   return (
     <View style={styles.panel}>
-      <View style={[styles.header, styles.gutter]}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={onClose}
-          style={styles.headerButton}
-        >
-          <Text style={styles.headerButtonText}>Back</Text>
-        </Pressable>
-        <Text accessibilityRole="header" style={styles.heading}>
-          {title}
-        </Text>
-        <View style={styles.headerButton} />
-      </View>
+      <ModalHeader title={title} onBack={onClose} style={styles.header} />
 
       {showSearch ? (
         <View style={styles.gutter}>
@@ -165,13 +162,19 @@ export default function SearchablePicker(props: SearchablePickerProps) {
             value={query}
             onChangeText={setQuery}
             placeholder={`Search ${title.toLowerCase()}`}
-            placeholderTextColor="#595959"
+            placeholderTextColor={colors.textMuted}
             accessibilityLabel={`Search ${title.toLowerCase()}`}
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="search"
             clearButtonMode="while-editing"
-            style={styles.input}
+            style={[
+              styles.input,
+              {
+                borderColor: colors.borderInput,
+                color: colors.textPrimary,
+              },
+            ]}
           />
         </View>
       ) : null}
@@ -180,33 +183,34 @@ export default function SearchablePicker(props: SearchablePickerProps) {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.list,
-          { paddingBottom: insets.bottom + 30 },
+          { paddingBottom: insets.bottom + spacing[30] },
         ]}
       >
         {filtered.map((option) => {
           const selected = option === value;
           const isLast = !showOtherRow && !showClearRow;
           return (
-            <Pressable
+            <ListRow
               key={option}
-              accessibilityRole="button"
+              selected={selected}
+              last={isLast}
               accessibilityState={{ selected }}
               onPress={() => onSelect(option)}
-              style={({ pressed }) => [
-                styles.row,
-                isLast && styles.rowLast,
-                selected && styles.rowSelected,
-                pressed && styles.pressed,
-              ]}
             >
-              <Text style={styles.rowText}>{option}</Text>
-              {selected ? <Text style={styles.tick}>Selected</Text> : null}
-            </Pressable>
+              <Text style={[styles.rowText, { color: colors.textPrimary }]}>
+                {option}
+              </Text>
+              {selected ? (
+                <Text style={[styles.tick, { color: colors.primary }]}>
+                  Selected
+                </Text>
+              ) : null}
+            </ListRow>
           );
         })}
 
         {filtered.length === 0 && showSearch ? (
-          <Text style={styles.empty}>
+          <Text style={[styles.empty, { color: colors.textMuted }]}>
             {allowCustom
               ? `No matches. Choose ${customRowLabel} to type your own.`
               : 'No matches.'}
@@ -214,32 +218,23 @@ export default function SearchablePicker(props: SearchablePickerProps) {
         ) : null}
 
         {showOtherRow ? (
-          <Pressable
-            accessibilityRole="button"
+          <ListRow
+            last={!showClearRow}
             onPress={startCustom}
-            style={({ pressed }) => [
-              styles.row,
-              styles.otherRow,
-              !showClearRow && styles.rowNoBorder,
-              pressed && styles.pressed,
-            ]}
+            style={styles.otherRow}
           >
-            <Text style={styles.otherText}>{customRowLabel}</Text>
-          </Pressable>
+            <Text style={[styles.otherText, { color: colors.primary }]}>
+              {customRowLabel}
+            </Text>
+          </ListRow>
         ) : null}
 
         {showClearRow ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => onSelect(null)}
-            style={({ pressed }) => [
-              styles.row,
-              styles.clearRow,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.clearText}>Clear {title.toLowerCase()}</Text>
-          </Pressable>
+          <ListRow last onPress={() => onSelect(null)}>
+            <Text style={[styles.clearText, { color: colors.destructive }]}>
+              Clear {title.toLowerCase()}
+            </Text>
+          </ListRow>
         ) : null}
       </ScrollView>
     </View>
@@ -251,122 +246,58 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   gutter: {
-    paddingHorizontal: 20,
+    paddingHorizontal: spacing[20],
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  headerButton: {
-    minWidth: 64,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  headerButtonText: {
-    fontSize: 16,
-    color: '#1b5e20',
-    fontWeight: '600',
-  },
-  heading: {
-    flex: 1,
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#1b2b1c',
-    textAlign: 'center',
+    marginBottom: spacing[12],
   },
   label: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#222',
-    marginBottom: 6,
+    ...typography.bodySmallStrong,
+    marginBottom: spacing[6],
   },
   input: {
     minHeight: 48,
     borderWidth: 1,
-    borderColor: '#9a9a9a',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    fontSize: 17,
-    color: '#111',
+    borderRadius: radii[10],
+    paddingHorizontal: spacing[12],
+    paddingVertical: spacing[8],
+    ...typography.bodyLarge,
   },
   hint: {
-    fontSize: 13,
-    color: '#666',
-    marginTop: 10,
+    ...typography.footnote,
+    marginTop: spacing[10],
   },
   list: {
-    paddingTop: 10,
-    paddingBottom: 30,
-    paddingHorizontal: 20,
-  },
-  row: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#d6d6d6',
-  },
-  rowLast: {
-    borderBottomWidth: 0,
-  },
-  rowNoBorder: {
-    borderBottomWidth: 0,
-  },
-  rowSelected: {
-    backgroundColor: '#e7f2e8',
+    paddingTop: spacing[10],
+    paddingHorizontal: spacing[20],
   },
   rowText: {
     flex: 1,
     flexShrink: 1,
-    fontSize: 17,
-    color: '#111',
+    ...typography.bodyLarge,
   },
   tick: {
     flexShrink: 0,
-    marginLeft: 10,
-    fontSize: 13,
-    color: '#1b5e20',
-    fontWeight: '600',
+    marginLeft: spacing[10],
+    ...typography.footnoteStrong,
   },
   empty: {
-    fontSize: 14,
-    color: '#555',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    ...typography.small,
+    paddingHorizontal: spacing[12],
+    paddingVertical: spacing[10],
   },
   otherRow: {
-    marginTop: 8,
+    marginTop: spacing[8],
     borderBottomWidth: 0,
   },
   otherText: {
-    fontSize: 17,
-    color: '#1b5e20',
+    ...typography.bodyLarge,
     fontWeight: '600',
-  },
-  clearRow: {
-    borderBottomWidth: 0,
   },
   clearText: {
-    fontSize: 16,
-    color: '#a11414',
+    ...typography.body,
   },
   useButton: {
-    minHeight: 50,
-    borderRadius: 12,
-    backgroundColor: '#1b5e20',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 18,
-  },
-  useButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  pressed: {
-    opacity: 0.6,
+    marginTop: spacing[18],
   },
 });

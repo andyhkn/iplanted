@@ -1,10 +1,8 @@
 import { useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   Keyboard,
   KeyboardAvoidingView,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -24,8 +22,19 @@ import {
   type PollinationType,
 } from '../domain/pollination';
 import { hasIdentificationField } from '../domain/validation';
-import { formatLocalDate, parseLocalDate, todayLocalDate } from '../utils/dates';
-import { useReduceMotion } from '../hooks/useReduceMotion';
+import {
+  formatLocalDate,
+  parseLocalDate,
+  todayLocalDate,
+} from '../utils/dates';
+import { useTheme } from '../theme/ThemeProvider';
+import { useTextScale } from '../theme/useTextScale';
+import {
+  radii,
+  spacing,
+  tabularNums,
+  typography,
+} from '../theme/tokens';
 import {
   COMMON_SPECIES,
   ORCHARD_CATEGORIES,
@@ -40,6 +49,11 @@ import {
 } from '../domain/activities';
 import SearchablePicker from './SearchablePicker';
 import SeasonalActivitiesSelector from './SeasonalActivitiesSelector';
+import Button from './ui/Button';
+import ModalHeader from './ui/ModalHeader';
+import ModalScreen from './ui/ModalScreen';
+import SectionHeader from './ui/SectionHeader';
+import SelectField from './ui/SelectField';
 
 export interface PlantFormValues {
   category: string | null;
@@ -65,7 +79,8 @@ export interface PlantFormModalProps {
 export default function PlantFormModal(props: PlantFormModalProps) {
   const { mode, candidate, plant, onClose, onSave } = props;
   const insets = useSafeAreaInsets();
-  const reduceMotion = useReduceMotion();
+  const { colors } = useTheme();
+  const { isAccessibilityText } = useTextScale();
 
   const [category, setCategory] = useState<string | null>(
     plant?.category ?? null,
@@ -192,26 +207,91 @@ export default function PlantFormModal(props: PlantFormModalProps) {
     }
   }
 
+  const dateButtons = (
+    <View style={[styles.row, isAccessibilityText && styles.rowStacked]}>
+      <Button
+        label="Set Today"
+        variant="secondary"
+        size="sm"
+        onPress={() => setPlantedDate(todayLocalDate())}
+        style={styles.smallButton}
+      />
+      <Button
+        label="Choose Date"
+        variant="secondary"
+        size="sm"
+        onPress={() => {
+          Keyboard.dismiss();
+          setDateOpen(true);
+        }}
+        style={styles.smallButton}
+      />
+      {plantedDate !== null ? (
+        <Button
+          label="Clear"
+          variant="neutral"
+          size="sm"
+          bordered
+          onPress={() => setPlantedDate(null)}
+          style={styles.smallButton}
+        />
+      ) : null}
+    </View>
+  );
+
+  const datePanelButtons = (
+    <View
+      style={[
+        styles.row,
+        styles.datePanelButtons,
+        isAccessibilityText && styles.rowStacked,
+      ]}
+    >
+      <Button
+        label="Set Today"
+        variant="secondary"
+        size="sm"
+        onPress={() => setPlantedDate(todayLocalDate())}
+        style={styles.smallButton}
+      />
+      <Button
+        label="Clear"
+        variant="neutral"
+        size="sm"
+        bordered
+        onPress={() => {
+          setPlantedDate(null);
+          setDateOpen(false);
+        }}
+        style={styles.smallButton}
+      />
+      <Button
+        label="Done"
+        variant="primary"
+        size="sm"
+        onPress={() => setDateOpen(false)}
+        style={styles.smallButton}
+      />
+    </View>
+  );
+
   function renderDatePanel() {
     return (
       <View style={styles.panel}>
-        <View style={styles.header}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setDateOpen(false)}
-            style={styles.headerButton}
-          >
-            <Text style={styles.headerButtonText}>Back</Text>
-          </Pressable>
-          <Text accessibilityRole="header" style={styles.heading}>
-            Planted date
-          </Text>
-          <View style={styles.headerButton} />
-        </View>
+        <ModalHeader
+          title="Planted date"
+          onBack={() => setDateOpen(false)}
+          style={styles.headerSpacer}
+        />
 
         <ScrollView
           style={styles.flex}
-          contentContainerStyle={styles.dateScroll}
+          contentContainerStyle={[
+            styles.dateScroll,
+            isAccessibilityText && {
+              paddingBottom: insets.bottom + spacing[20],
+            },
+          ]}
         >
           <DateTimePicker
             value={selectedDate}
@@ -221,464 +301,396 @@ export default function PlantFormModal(props: PlantFormModalProps) {
             style={styles.datePicker}
           />
 
-          <Text style={styles.selectedDate}>
+          <Text style={[styles.selectedDate, { color: colors.textPrimary }]}>
             {plantedDate !== null ? plantedDate : 'Unknown'}
           </Text>
+
+          {/* At accessibility sizes the buttons scroll with the panel so the
+              date picker keeps usable height. */}
+          {isAccessibilityText ? datePanelButtons : null}
         </ScrollView>
 
-        <View style={[styles.row, { marginBottom: insets.bottom + 14 }]}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setPlantedDate(todayLocalDate())}
-            style={({ pressed }) => [
-              styles.smallButton,
-              styles.secondary,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.secondaryText}>Set Today</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              setPlantedDate(null);
-              setDateOpen(false);
-            }}
-            style={({ pressed }) => [
-              styles.smallButton,
-              styles.cancel,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.cancelText}>Clear</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setDateOpen(false)}
-            style={({ pressed }) => [
-              styles.smallButton,
-              styles.primary,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.primaryText}>Done</Text>
-          </Pressable>
-        </View>
+        {!isAccessibilityText ? (
+          <View style={{ paddingBottom: insets.bottom + spacing[14] }}>
+            {datePanelButtons}
+          </View>
+        ) : null}
       </View>
     );
   }
 
   return (
-    <Modal
-      visible
-      animationType={reduceMotion ? 'none' : 'slide'}
-      presentationStyle="fullScreen"
-      onRequestClose={requestClose}
-    >
+    <ModalScreen onRequestClose={requestClose} topSpacing={spacing[8]}>
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
-        <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
-          {picker === 'category' ? (
-            <View style={styles.flex}>
-              <SearchablePicker
-                title="Category"
-                value={category}
-                options={ORCHARD_CATEGORIES}
-                showSearch={false}
-                allowCustom={false}
-                showClear={true}
-                onSelect={(value) => {
-                  setCategory(value);
-                  if (!isSpeciesConsistentWithCategory(value, speciesCommon)) {
-                    setSpeciesCommon(null);
-                    setSpeciesClearedNotice(
-                      speciesCommon !== null
-                        ? `Cleared ${
-                            speciesCommon.trim()
-                          } because it belongs under ${findCategoryForSpecies(
-                            speciesCommon,
-                          ) ?? 'another category'}.`
-                        : null,
-                    );
-                  } else {
-                    setSpeciesClearedNotice(null);
-                  }
-                  setPicker(null);
-                }}
-                onClose={() => setPicker(null)}
-              />
-            </View>
-          ) : picker === 'pollinationOther' ? (
-            <View style={styles.flex}>
-              <SearchablePicker
-                title="Pollination type"
-                value="Other"
-                options={[]}
-                showSearch={false}
-                allowCustom={false}
-                showClear={false}
-                startInCustom
-                allowEmptyCustom
-                customValue={pollinationTypeOther}
-                customPlaceholder="For example: Needs a pear nearby"
-                customHint="This description is saved with the Other pollination type. You can leave it blank."
-                customConfirmLabel="Save description"
-                onSelect={(value) => {
-                  setPollinationType('Other');
-                  setPollinationTypeOther(value ?? '');
-                  setPicker(null);
-                }}
-                onClose={() => setPicker(null)}
-              />
-            </View>
-          ) : picker === 'pollination' ? (
-            <View style={styles.flex}>
-              <SearchablePicker
-                title="Pollination type"
-                value={pollinationType}
-                options={POLLINATION_TYPES}
-                showSearch={false}
-                allowCustom={false}
-                showClear={pollinationType !== DEFAULT_POLLINATION_TYPE}
-                onSelect={(value) => {
-                  if (value === null) {
-                    setPollinationType(DEFAULT_POLLINATION_TYPE);
-                    setPollinationTypeOther('');
-                    setPicker(null);
-                    return;
-                  }
-                  if (value === 'Other') {
-                    setPollinationType('Other');
-                    setPicker('pollinationOther');
-                    return;
-                  }
-                  if (POLLINATION_TYPES.includes(value as PollinationType)) {
-                    setPollinationType(value as PollinationType);
-                    setPollinationTypeOther('');
-                  }
-                  setPicker(null);
-                }}
-                onClose={() => setPicker(null)}
-              />
-            </View>
-          ) : picker === 'species' ? (
-            <View style={styles.flex}>
-              <SearchablePicker
-                title="Common name"
-                value={speciesCommon}
-                showSearch={true}
-                allowCustom={true}
-                showClear={true}
-                options={
-                  category !== null
-                    ? getSpeciesForCategory(category)
-                    : COMMON_SPECIES
-                }
-                onSelect={(value) => {
-                  setSpeciesCommon(value);
+        {picker === 'category' ? (
+          <View style={styles.flex}>
+            <SearchablePicker
+              title="Category"
+              value={category}
+              options={ORCHARD_CATEGORIES}
+              showSearch={false}
+              allowCustom={false}
+              showClear={true}
+              onSelect={(value) => {
+                setCategory(value);
+                if (!isSpeciesConsistentWithCategory(value, speciesCommon)) {
+                  setSpeciesCommon(null);
+                  setSpeciesClearedNotice(
+                    speciesCommon !== null
+                      ? `Cleared ${
+                          speciesCommon.trim()
+                        } because it belongs under ${findCategoryForSpecies(
+                          speciesCommon,
+                        ) ?? 'another category'}.`
+                      : null,
+                  );
+                } else {
                   setSpeciesClearedNotice(null);
-                  if (value !== null && category === null) {
-                    const matchingCategory = findCategoryForSpecies(value);
-                    if (matchingCategory !== null) {
-                      setCategory(matchingCategory);
-                    }
-                  }
+                }
+                setPicker(null);
+              }}
+              onClose={() => setPicker(null)}
+            />
+          </View>
+        ) : picker === 'pollinationOther' ? (
+          <View style={styles.flex}>
+            <SearchablePicker
+              title="Pollination type"
+              value="Other"
+              options={[]}
+              showSearch={false}
+              allowCustom={false}
+              showClear={false}
+              startInCustom
+              allowEmptyCustom
+              customValue={pollinationTypeOther}
+              customPlaceholder="For example: Needs a pear nearby"
+              customHint="This description is saved with the Other pollination type. You can leave it blank."
+              customConfirmLabel="Save description"
+              onSelect={(value) => {
+                setPollinationType('Other');
+                setPollinationTypeOther(value ?? '');
+                setPicker(null);
+              }}
+              onClose={() => setPicker(null)}
+            />
+          </View>
+        ) : picker === 'pollination' ? (
+          <View style={styles.flex}>
+            <SearchablePicker
+              title="Pollination type"
+              value={pollinationType}
+              options={POLLINATION_TYPES}
+              showSearch={false}
+              allowCustom={false}
+              showClear={pollinationType !== DEFAULT_POLLINATION_TYPE}
+              onSelect={(value) => {
+                if (value === null) {
+                  setPollinationType(DEFAULT_POLLINATION_TYPE);
+                  setPollinationTypeOther('');
                   setPicker(null);
+                  return;
+                }
+                if (value === 'Other') {
+                  setPollinationType('Other');
+                  setPicker('pollinationOther');
+                  return;
+                }
+                if (POLLINATION_TYPES.includes(value as PollinationType)) {
+                  setPollinationType(value as PollinationType);
+                  setPollinationTypeOther('');
+                }
+                setPicker(null);
+              }}
+              onClose={() => setPicker(null)}
+            />
+          </View>
+        ) : picker === 'species' ? (
+          <View style={styles.flex}>
+            <SearchablePicker
+              title="Common name"
+              value={speciesCommon}
+              showSearch={true}
+              allowCustom={true}
+              showClear={true}
+              options={
+                category !== null
+                  ? getSpeciesForCategory(category)
+                  : COMMON_SPECIES
+              }
+              onSelect={(value) => {
+                setSpeciesCommon(value);
+                setSpeciesClearedNotice(null);
+                if (value !== null && category === null) {
+                  const matchingCategory = findCategoryForSpecies(value);
+                  if (matchingCategory !== null) {
+                    setCategory(matchingCategory);
+                  }
+                }
+                setPicker(null);
+              }}
+              onClose={() => setPicker(null)}
+            />
+          </View>
+        ) : dateOpen ? (
+          <View style={styles.flex}>{renderDatePanel()}</View>
+        ) : (
+          <>
+            <ModalHeader
+              title={mode === 'create' ? 'Add plant' : 'Edit plant'}
+              style={styles.headerSpacer}
+            />
+
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.form}
+            >
+              <SectionHeader title="Name" style={styles.sectionTitle} />
+
+              <Text style={[styles.label, { color: colors.textSecondary }]}>
+                Category
+              </Text>
+              <SelectField
+                value={category}
+                placeholder="Choose a category"
+                accessibilityLabel="Category"
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setPicker('category');
                 }}
-                onClose={() => setPicker(null)}
               />
-            </View>
-          ) : dateOpen ? (
-            <View style={[styles.flex, styles.padded]}>
-              {renderDatePanel()}
-            </View>
-          ) : (
-            <>
-              <View style={[styles.header, styles.padded]}>
-                <View style={styles.headerButton} />
-                <Text accessibilityRole="header" style={styles.heading}>
-                  {mode === 'create' ? 'Add plant' : 'Edit plant'}
+
+              <Text style={[styles.label, { color: colors.textSecondary }]}>
+                Common name
+              </Text>
+              <SelectField
+                value={speciesCommon}
+                placeholder="Choose a common name"
+                accessibilityLabel="Common name"
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setPicker('species');
+                }}
+              />
+              {speciesClearedNotice !== null ? (
+                <Text style={[styles.notice, { color: colors.warningText }]}>
+                  {speciesClearedNotice}
                 </Text>
-                <View style={styles.headerButton} />
-              </View>
+              ) : null}
 
-              <ScrollView
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={styles.form}
-              >
-                <Text accessibilityRole="header" style={styles.sectionTitle}>
-                  Name
-                </Text>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>
+                Variety
+              </Text>
+              <TextInput
+                value={variety}
+                onChangeText={(text) => {
+                  setVariety(text);
+                  setError(null);
+                }}
+                placeholder="For example: Braeburn"
+                placeholderTextColor={colors.textMuted}
+                accessibilityLabel="Variety"
+                autoCapitalize="words"
+                autoCorrect={false}
+                returnKeyType="done"
+                clearButtonMode="while-editing"
+                editable={!saving}
+                style={[
+                  styles.input,
+                  { borderColor: colors.borderInput, color: colors.textPrimary },
+                ]}
+              />
+              <Text style={[styles.hint, { color: colors.textMuted }]}>
+                At least one of category, common name or variety is required.
+              </Text>
 
-                <Text style={styles.label}>Category</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    Keyboard.dismiss();
-                    setPicker('category');
-                  }}
-                  style={({ pressed }) => [
-                    styles.selectButton,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text
-                    style={
-                      category !== null ? styles.valueText : styles.placeholder
-                    }
-                  >
-                    {category ?? 'Choose a category'}
-                  </Text>
-                  {category !== null ? (
-                    <Text style={styles.changeText}>Change</Text>
-                  ) : null}
-                </Pressable>
-
-                <Text style={styles.label}>Common name</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    Keyboard.dismiss();
-                    setPicker('species');
-                  }}
-                  style={({ pressed }) => [
-                    styles.selectButton,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text
-                    style={
-                      speciesCommon !== null
-                        ? styles.valueText
-                        : styles.placeholder
-                    }
-                  >
-                    {speciesCommon ?? 'Choose a common name'}
-                  </Text>
-                  {speciesCommon !== null ? (
-                    <Text style={styles.changeText}>Change</Text>
-                  ) : null}
-                </Pressable>
-                {speciesClearedNotice !== null ? (
-                  <Text style={styles.notice}>{speciesClearedNotice}</Text>
-                ) : null}
-
-                <Text style={styles.label}>Variety</Text>
-                <TextInput
-                  value={variety}
-                  onChangeText={(text) => {
-                    setVariety(text);
-                    setError(null);
-                  }}
-                  placeholder="For example: Braeburn"
-                  placeholderTextColor="#595959"
-                  accessibilityLabel="Variety"
-                  autoCapitalize="words"
-                  autoCorrect={false}
-                  returnKeyType="done"
-                  clearButtonMode="while-editing"
-                  editable={!saving}
-                  style={styles.input}
-                />
-                <Text style={styles.hint}>
-                  At least one of category, common name or variety is required.
-                </Text>
-
-                <Text accessibilityRole="header" style={styles.sectionTitle}>
-                  Planted date
-                </Text>
-                <View style={styles.dateRow}>
-                  <Text style={styles.dateValue}>
-                    {plantedDate !== null ? plantedDate : 'Unknown'}
-                  </Text>
-                </View>
-                <View style={styles.row}>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => setPlantedDate(todayLocalDate())}
-                    style={({ pressed }) => [
-                      styles.smallButton,
-                      styles.secondary,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={styles.secondaryText}>Set Today</Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => {
-                      Keyboard.dismiss();
-                      setDateOpen(true);
-                    }}
-                    style={({ pressed }) => [
-                      styles.smallButton,
-                      styles.secondary,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={styles.secondaryText}>Choose Date</Text>
-                  </Pressable>
-                  {plantedDate !== null ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => setPlantedDate(null)}
-                      style={({ pressed }) => [
-                        styles.smallButton,
-                        styles.cancel,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text style={styles.cancelText}>Clear</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-
-                <Text accessibilityRole="header" style={styles.sectionTitle}>
-                  Seasonal activities
-                </Text>
-                <Text style={styles.hint}>
-                  Track an activity by tapping to select the month it occurs.
-                </Text>
-                <View style={styles.activities}>
-                  <SeasonalActivitiesSelector
-                    activities={activities}
-                    onChange={setActivities}
-                    disabled={saving}
-                  />
-                </View>
-
-                <Text accessibilityRole="header" style={styles.sectionTitle}>
-                  Other details
-                </Text>
-
-                <Text style={styles.label}>Pollination type</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    Keyboard.dismiss();
-                    setPicker('pollination');
-                  }}
-                  style={({ pressed }) => [
-                    styles.selectButton,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.valueText}>{pollinationType}</Text>
-                  <Text style={styles.changeText}>Change</Text>
-                </Pressable>
-
-                {pollinationType === 'Other' ? (
-                  <>
-                    <Text style={styles.label}>
-                      Other pollination description
-                    </Text>
-                    <TextInput
-                      value={pollinationTypeOther}
-                      onChangeText={setPollinationTypeOther}
-                      placeholder="For example: Needs a pear nearby"
-                      placeholderTextColor="#595959"
-                      accessibilityLabel="Other pollination description"
-                      autoCapitalize="sentences"
-                      autoCorrect={false}
-                      returnKeyType="done"
-                      clearButtonMode="while-editing"
-                      editable={!saving}
-                      style={styles.input}
-                    />
-                  </>
-                ) : null}
-
-                <Text style={styles.label}>Pollination group</Text>
-                <TextInput
-                  value={pollinationGroup}
-                  onChangeText={setPollinationGroup}
-                  placeholder="For example: 1, 2, A or B"
-                  placeholderTextColor="#595959"
-                  accessibilityLabel="Pollination group"
-                  autoCapitalize="characters"
-                  autoCorrect={false}
-                  returnKeyType="done"
-                  clearButtonMode="while-editing"
-                  editable={!saving}
-                  style={styles.input}
-                />
-
-                <Text style={styles.label}>Rootstock</Text>
-                <TextInput
-                  value={rootstock}
-                  onChangeText={setRootstock}
-                  placeholder="For example: M9"
-                  placeholderTextColor="#595959"
-                  accessibilityLabel="Rootstock"
-                  autoCapitalize="words"
-                  autoCorrect={false}
-                  returnKeyType="done"
-                  clearButtonMode="while-editing"
-                  editable={!saving}
-                  style={styles.input}
-                />
-
-                <Text style={styles.label}>Notes</Text>
-                <TextInput
-                  value={notes}
-                  onChangeText={setNotes}
-                  placeholder="Anything you want to remember"
-                  placeholderTextColor="#595959"
-                  accessibilityLabel="Notes"
-                  multiline
-                  textAlignVertical="top"
-                  editable={!saving}
-                  style={[styles.input, styles.multiline]}
-                />
-              </ScrollView>
-
+              <SectionHeader
+                title="Planted date"
+                style={styles.sectionTitle}
+              />
               <View
                 style={[
-                  styles.footer,
-                  styles.padded,
-                  { paddingBottom: insets.bottom + 14 },
+                  styles.dateRow,
+                  {
+                    borderColor: colors.borderControl,
+                    backgroundColor: colors.surfaceSubtle,
+                  },
                 ]}
               >
-                {error !== null ? <Text style={styles.error}>{error}</Text> : null}
-                <View style={styles.footerRow}>
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={saving}
-                    accessibilityState={{ disabled: saving }}
-                    onPress={requestClose}
-                    style={({ pressed }) => [
-                      styles.saveButton,
-                      styles.cancel,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={styles.footerCancelText}>Cancel</Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={!canSave}
-                    accessibilityState={{ disabled: !canSave }}
-                    onPress={() => void save()}
-                    style={({ pressed }) => [
-                      styles.saveButton,
-                      styles.primary,
-                      (!canSave || pressed) && styles.pressed,
-                    ]}
-                  >
-                    {saving ? (
-                      <ActivityIndicator color="#fff" />
-                    ) : (
-                      <Text style={styles.primaryText}>
-                        {mode === 'create' ? 'Save plant' : 'Save changes'}
-                      </Text>
-                    )}
-                  </Pressable>
-                </View>
+                <Text
+                  style={[
+                    styles.dateValue,
+                    { color: colors.textPrimary },
+                    tabularNums,
+                  ]}
+                >
+                  {plantedDate !== null ? plantedDate : 'Unknown'}
+                </Text>
               </View>
-            </>
-          )}
-        </View>
+              <View style={styles.dateButtonsWrap}>{dateButtons}</View>
+
+              <SectionHeader
+                title="Seasonal activities"
+                style={styles.sectionTitle}
+              />
+              <Text style={[styles.hint, { color: colors.textMuted }]}>
+                Track an activity by tapping to select the month it occurs.
+              </Text>
+              <View style={styles.activities}>
+                <SeasonalActivitiesSelector
+                  activities={activities}
+                  onChange={setActivities}
+                  disabled={saving}
+                />
+              </View>
+
+              <SectionHeader
+                title="Other details"
+                style={styles.sectionTitle}
+              />
+
+              <Text style={[styles.label, { color: colors.textSecondary }]}>
+                Pollination type
+              </Text>
+              <SelectField
+                value={pollinationType}
+                placeholder="Unknown"
+                showChange
+                accessibilityLabel="Pollination type"
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setPicker('pollination');
+                }}
+              />
+
+              {pollinationType === 'Other' ? (
+                <>
+                  <Text style={[styles.label, { color: colors.textSecondary }]}>
+                    Other pollination description
+                  </Text>
+                  <TextInput
+                    value={pollinationTypeOther}
+                    onChangeText={setPollinationTypeOther}
+                    placeholder="For example: Needs a pear nearby"
+                    placeholderTextColor={colors.textMuted}
+                    accessibilityLabel="Other pollination description"
+                    autoCapitalize="sentences"
+                    autoCorrect={false}
+                    returnKeyType="done"
+                    clearButtonMode="while-editing"
+                    editable={!saving}
+                    style={[
+                      styles.input,
+                      {
+                        borderColor: colors.borderInput,
+                        color: colors.textPrimary,
+                      },
+                    ]}
+                  />
+                </>
+              ) : null}
+
+              <Text style={[styles.label, { color: colors.textSecondary }]}>
+                Pollination group
+              </Text>
+              <TextInput
+                value={pollinationGroup}
+                onChangeText={setPollinationGroup}
+                placeholder="For example: 1, 2, A or B"
+                placeholderTextColor={colors.textMuted}
+                accessibilityLabel="Pollination group"
+                autoCapitalize="characters"
+                autoCorrect={false}
+                returnKeyType="done"
+                clearButtonMode="while-editing"
+                editable={!saving}
+                style={[
+                  styles.input,
+                  { borderColor: colors.borderInput, color: colors.textPrimary },
+                ]}
+              />
+
+              <Text style={[styles.label, { color: colors.textSecondary }]}>
+                Rootstock
+              </Text>
+              <TextInput
+                value={rootstock}
+                onChangeText={setRootstock}
+                placeholder="For example: M9"
+                placeholderTextColor={colors.textMuted}
+                accessibilityLabel="Rootstock"
+                autoCapitalize="words"
+                autoCorrect={false}
+                returnKeyType="done"
+                clearButtonMode="while-editing"
+                editable={!saving}
+                style={[
+                  styles.input,
+                  { borderColor: colors.borderInput, color: colors.textPrimary },
+                ]}
+              />
+
+              <Text style={[styles.label, { color: colors.textSecondary }]}>
+                Notes
+              </Text>
+              <TextInput
+                value={notes}
+                onChangeText={setNotes}
+                placeholder="Anything you want to remember"
+                placeholderTextColor={colors.textMuted}
+                accessibilityLabel="Notes"
+                multiline
+                textAlignVertical="top"
+                editable={!saving}
+                style={[
+                  styles.input,
+                  styles.multiline,
+                  { borderColor: colors.borderInput, color: colors.textPrimary },
+                ]}
+              />
+            </ScrollView>
+
+            <View
+              style={[
+                styles.footer,
+                { borderTopColor: colors.borderDivider },
+                { paddingBottom: insets.bottom + spacing[14] },
+              ]}
+            >
+              {error !== null ? (
+                <Text style={[styles.error, { color: colors.destructive }]}>
+                  {error}
+                </Text>
+              ) : null}
+              <View
+                style={[
+                  styles.footerRow,
+                  isAccessibilityText && styles.rowStacked,
+                ]}
+              >
+                <Button
+                  label="Cancel"
+                  variant="neutral"
+                  size="lg"
+                  disabled={saving}
+                  onPress={requestClose}
+                  style={styles.saveButton}
+                />
+                <Button
+                  label={mode === 'create' ? 'Save plant' : 'Save changes'}
+                  variant="primary"
+                  size="lg"
+                  loading={saving}
+                  disabled={!canSave}
+                  onPress={() => void save()}
+                  style={styles.saveButton}
+                />
+              </View>
+            </View>
+          </>
+        )}
       </KeyboardAvoidingView>
-    </Modal>
+    </ModalScreen>
   );
 }
 
@@ -686,204 +698,103 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-  padded: {
-    paddingHorizontal: 20,
-  },
   panel: {
     flex: 1,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  headerButton: {
-    minWidth: 64,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  headerButtonText: {
-    fontSize: 16,
-    color: '#1b5e20',
-    fontWeight: '600',
-  },
-  heading: {
-    flex: 1,
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#1b2b1c',
-    textAlign: 'center',
+  headerSpacer: {
+    marginBottom: spacing[8],
   },
   form: {
-    paddingHorizontal: 20,
-    paddingBottom: 16,
+    paddingHorizontal: spacing[20],
+    paddingBottom: spacing[16],
   },
   label: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#222',
-    marginTop: 14,
-    marginBottom: 6,
+    ...typography.bodySmallStrong,
+    marginTop: spacing[14],
+    marginBottom: spacing[6],
   },
   hint: {
-    fontSize: 13,
-    color: '#666',
-    marginTop: 6,
+    ...typography.footnote,
+    marginTop: spacing[6],
   },
   notice: {
-    fontSize: 13,
-    color: '#8a5300',
-    marginTop: 6,
+    ...typography.footnote,
+    marginTop: spacing[6],
   },
   sectionTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#1b2b1c',
-    marginTop: 24,
+    marginTop: spacing[24],
   },
   activities: {
-    marginTop: 10,
-  },
-  selectButton: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: '#9a9a9a',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  valueText: {
-    flex: 1,
-    fontSize: 17,
-    color: '#111',
-  },
-  placeholder: {
-    flex: 1,
-    fontSize: 17,
-    color: '#595959',
+    marginTop: spacing[10],
   },
   dateScroll: {
-    paddingBottom: 8,
+    paddingBottom: spacing[8],
   },
-  changeText: {
-    fontSize: 14,
-    color: '#1b5e20',
-    fontWeight: '600',
+  dateButtonsWrap: {
+    marginTop: spacing[8],
+  },
+  datePanelButtons: {
+    marginTop: spacing[8],
+    paddingHorizontal: spacing[20],
   },
   input: {
     minHeight: 48,
     borderWidth: 1,
-    borderColor: '#9a9a9a',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    fontSize: 17,
-    color: '#111',
+    borderRadius: radii[10],
+    paddingHorizontal: spacing[12],
+    paddingVertical: spacing[8],
+    ...typography.bodyLarge,
   },
   multiline: {
     minHeight: 110,
-    paddingTop: 12,
+    paddingTop: spacing[12],
+    paddingBottom: spacing[12],
   },
   dateRow: {
     minHeight: 48,
-    marginTop: 12,
+    marginTop: spacing[12],
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#c4c4c4',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    backgroundColor: '#f7f7f7',
+    borderRadius: radii[10],
+    paddingHorizontal: spacing[12],
+    paddingVertical: spacing[8],
   },
   dateValue: {
-    fontSize: 17,
-    color: '#111',
+    ...typography.bodyLarge,
   },
   datePicker: {
     alignSelf: 'center',
   },
   selectedDate: {
-    fontSize: 16,
+    ...typography.body,
     textAlign: 'center',
-    color: '#222',
-    marginVertical: 10,
+    marginVertical: spacing[10],
   },
   row: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 8,
+    gap: spacing[8],
+  },
+  rowStacked: {
+    flexDirection: 'column',
   },
   smallButton: {
     flex: 1,
-    minHeight: 44,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-  },
-  primary: {
-    backgroundColor: '#1b5e20',
-  },
-  primaryText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  secondary: {
-    backgroundColor: '#e7f2e8',
-    borderWidth: 1,
-    borderColor: '#1b5e20',
-  },
-  secondaryText: {
-    color: '#1b5e20',
-    fontSize: 14,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  cancel: {
-    backgroundColor: '#f2f2f2',
-    borderWidth: 1,
-    borderColor: '#9a9a9a',
-  },
-  cancelText: {
-    color: '#333',
-    fontSize: 14,
-    fontWeight: '600',
-    textAlign: 'center',
   },
   footer: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#d6d6d6',
-    paddingTop: 10,
-    paddingBottom: 14,
+    paddingTop: spacing[10],
+    paddingHorizontal: spacing[20],
   },
   error: {
-    fontSize: 14,
-    color: '#a11414',
-    marginBottom: 8,
+    ...typography.small,
+    marginBottom: spacing[8],
     textAlign: 'center',
   },
   footerRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: spacing[10],
   },
   saveButton: {
     flex: 1,
-    minHeight: 50,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 10,
-  },
-  footerCancelText: {
-    color: '#333',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  pressed: {
-    opacity: 0.6,
   },
 });

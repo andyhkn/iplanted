@@ -1,7 +1,5 @@
 import {
   ActivityIndicator,
-  Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,7 +8,11 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
 
-import { useReduceMotion } from '../hooks/useReduceMotion';
+import { useTheme } from '../theme/ThemeProvider';
+import { spacing, typography } from '../theme/tokens';
+import Button from './ui/Button';
+import ListRow from './ui/ListRow';
+import ModalScreen from './ui/ModalScreen';
 
 export interface SettingsModalProps {
   plantCount: number;
@@ -31,205 +33,157 @@ export default function SettingsModal(props: SettingsModalProps) {
     onClose,
   } = props;
   const insets = useSafeAreaInsets();
-  const reduceMotion = useReduceMotion();
+  const { colors } = useTheme();
   const busy = isExporting || isImporting;
 
   return (
-    <Modal
-      visible
-      animationType={reduceMotion ? 'none' : 'slide'}
-      presentationStyle="fullScreen"
-      onRequestClose={onClose}
-    >
-      <View style={[styles.container, { paddingTop: insets.top + 16 }]}>
-        <View style={styles.header}>
-          <Text accessibilityRole="header" style={styles.heading}>
-            More
-          </Text>
-          <Text style={styles.subheading}>
-            {plantCount === 1 ? '1 plant saved' : `${plantCount} plants saved`}{' '}
-            on this device
-          </Text>
-        </View>
-
-        <ScrollView
-          style={styles.body}
-          contentContainerStyle={styles.bodyContent}
+    <ModalScreen onRequestClose={onClose} topSpacing={spacing[16]}>
+      <View style={styles.header}>
+        <Text
+          accessibilityRole="header"
+          style={[styles.heading, { color: colors.textHeading }]}
         >
-          <View style={styles.section}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Export plant data as CSV"
-              accessibilityState={{ disabled: busy }}
-              disabled={busy}
-              onPress={onExport}
-              style={({ pressed }) => [
-                styles.row,
-                (pressed || busy) && styles.pressed,
-              ]}
-            >
-              <SymbolView
-                name="square.and.arrow.up"
-                size={22}
-                tintColor="#1b5e20"
-                style={styles.rowIcon}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              />
-              <View style={styles.rowText}>
-                <Text style={styles.rowLabel}>Export plant data (CSV)</Text>
-                <Text style={styles.rowHint}>
-                  Save a copy of every plant and its seasonal activities…
-                </Text>
-              </View>
-              {isExporting ? (
-                <ActivityIndicator color="#1b5e20" />
-              ) : (
-                <SymbolView
-                  name="chevron.right"
-                  size={16}
-                  tintColor="#595959"
-                  accessibilityElementsHidden
-                  importantForAccessibility="no"
-                />
-              )}
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Import plant data from a CSV file"
-              accessibilityState={{ disabled: busy }}
-              disabled={busy}
-              onPress={onImport}
-              style={({ pressed }) => [
-                styles.row,
-                styles.rowTop,
-                (pressed || busy) && styles.pressed,
-              ]}
-            >
-              <SymbolView
-                name="square.and.arrow.down"
-                size={22}
-                tintColor="#1b5e20"
-                style={styles.rowIcon}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              />
-              <View style={styles.rowText}>
-                <Text style={styles.rowLabel}>Import plant data (CSV)</Text>
-                <Text style={styles.rowHint}>
-                  Replaces every plant on this device with the plants in the
-                  file.
-                </Text>
-              </View>
-              {isImporting ? (
-                <ActivityIndicator color="#1b5e20" />
-              ) : (
-                <SymbolView
-                  name="chevron.right"
-                  size={16}
-                  tintColor="#595959"
-                  accessibilityElementsHidden
-                  importantForAccessibility="no"
-                />
-              )}
-            </Pressable>
-          </View>
-
-        </ScrollView>
-
-        <View style={[styles.footer, { paddingBottom: insets.bottom + 14 }]}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={onClose}
-            style={({ pressed }) => [
-              styles.closeButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.closeText}>Back to map</Text>
-          </Pressable>
-        </View>
+          More
+        </Text>
+        <Text style={[styles.subheading, { color: colors.textMuted }]}>
+          {plantCount === 1 ? '1 plant saved' : `${plantCount} plants saved`}{' '}
+          on this device
+        </Text>
       </View>
-    </Modal>
+
+      <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
+        <View
+          style={[
+            styles.section,
+            { borderColor: colors.borderDivider },
+          ]}
+        >
+          <ListRow
+            last
+            disabled={busy}
+            accessibilityLabel="Export plant data as CSV"
+            onPress={onExport}
+            style={[styles.row, { borderTopWidth: 0 }]}
+          >
+            <SymbolView
+              name="square.and.arrow.up"
+              size={22}
+              tintColor={colors.primary}
+              style={styles.rowIcon}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
+            <View style={styles.rowText}>
+              <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
+                Export plant data (CSV)
+              </Text>
+              <Text style={[styles.rowHint, { color: colors.textMuted }]}>
+                Save a copy of every plant and its seasonal activities…
+              </Text>
+            </View>
+            {isExporting ? (
+              <ActivityIndicator color={colors.primary} />
+            ) : (
+              <SymbolView
+                name="chevron.right"
+                size={16}
+                tintColor={colors.textMuted}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
+            )}
+          </ListRow>
+
+          <ListRow
+            disabled={busy}
+            accessibilityLabel="Import plant data from a CSV file"
+            onPress={onImport}
+            style={[styles.row, { borderTopColor: colors.borderDivider }]}
+          >
+            <SymbolView
+              name="square.and.arrow.down"
+              size={22}
+              tintColor={colors.primary}
+              style={styles.rowIcon}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
+            <View style={styles.rowText}>
+              <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
+                Import plant data (CSV)
+              </Text>
+              <Text style={[styles.rowHint, { color: colors.textMuted }]}>
+                Replaces every plant on this device with the plants in the file.
+              </Text>
+            </View>
+            {isImporting ? (
+              <ActivityIndicator color={colors.primary} />
+            ) : (
+              <SymbolView
+                name="chevron.right"
+                size={16}
+                tintColor={colors.textMuted}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
+            )}
+          </ListRow>
+        </View>
+      </ScrollView>
+
+      <View style={[styles.footer, { paddingBottom: insets.bottom + spacing[14] }]}>
+        <Button label="Back to map" variant="neutral" size="lg" onPress={onClose} />
+      </View>
+    </ModalScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
   header: {
-    marginBottom: 18,
-    paddingHorizontal: 20,
+    marginBottom: spacing[18],
+    paddingHorizontal: spacing[20],
   },
   heading: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#1b2b1c',
+    ...typography.display,
   },
   subheading: {
-    marginTop: 4,
-    fontSize: 15,
-    color: '#555',
+    marginTop: spacing[4],
+    ...typography.bodySmall,
   },
   body: {
     flex: 1,
   },
   bodyContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 20,
+    paddingHorizontal: spacing[20],
+    paddingBottom: spacing[20],
   },
   section: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: '#d6d6d6',
   },
   row: {
     minHeight: 60,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-  },
-  rowTop: {
+    gap: spacing[12],
+    paddingVertical: spacing[12],
+    paddingHorizontal: 0,
+    borderBottomWidth: 0,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#d6d6d6',
   },
   rowIcon: {
-    width: 26,
+    width: spacing[28],
   },
   rowText: {
     flex: 1,
   },
   rowLabel: {
-    fontSize: 17,
-    color: '#111',
+    ...typography.bodyLarge,
   },
   rowHint: {
-    marginTop: 3,
-    fontSize: 13,
-    color: '#595959',
-    lineHeight: 18,
+    marginTop: spacing[3],
+    ...typography.footnoteMuted,
   },
   footer: {
-    paddingTop: 8,
-    paddingHorizontal: 20,
-  },
-  closeButton: {
-    minHeight: 50,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#f2f2f2',
-  },
-  closeText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
-  },
-  pressed: {
-    opacity: 0.6,
+    paddingTop: spacing[8],
+    paddingHorizontal: spacing[20],
   },
 });

@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Alert,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -48,6 +49,20 @@ import {
   plantMatchesExploreFilter,
   type ExploreFilter,
 } from './src/domain/exploreFilter';
+import {
+  ThemeProvider,
+  useTheme,
+  useThemedStyles,
+  type Theme,
+} from './src/theme/ThemeProvider';
+import { useTextScale } from './src/theme/useTextScale';
+import {
+  MIN_TOUCH_TARGET,
+  PRESSED_OPACITY,
+  radii,
+  spacing,
+  typography,
+} from './src/theme/tokens';
 
 const NZ_OVERVIEW: Coordinates = { latitude: -41.2, longitude: 173.2 };
 
@@ -87,10 +102,14 @@ function getInitialCamera(plants: PlantRecord[]): {
 }
 
 function LoadingScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.centre}>
-      <ActivityIndicator />
-      <Text style={styles.centreText}>Opening your plant records...</Text>
+      <ActivityIndicator color={colors.primary} />
+      <Text style={[styles.centreText, { color: colors.textPrimary }]}>
+        Opening your plant records...
+      </Text>
       <StatusBar style="dark" />
     </View>
   );
@@ -98,14 +117,30 @@ function LoadingScreen() {
 
 function ErrorScreen({ message }: { message: string }) {
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
-    <View style={[styles.centre, { paddingTop: insets.top }]}>
-      <Text style={styles.errorTitle}>iPlanted could not open its records</Text>
-      <Text style={styles.errorText}>{message}</Text>
-      <Text style={styles.errorText}>
-        Close the app and open it again. If the problem stays, tell the owner
-        of the project what this message says.
-      </Text>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.errorContent,
+          {
+            paddingTop: insets.top + spacing[16],
+            paddingBottom: insets.bottom + spacing[16],
+          },
+        ]}
+      >
+        <Text style={[styles.errorTitle, { color: colors.destructive }]}>
+          iPlanted could not open its records
+        </Text>
+        <Text style={[styles.errorText, { color: colors.textSecondary }]}>
+          {message}
+        </Text>
+        <Text style={[styles.errorText, { color: colors.textSecondary }]}>
+          Close the app and open it again. If the problem stays, tell the owner
+          of the project what this message says.
+        </Text>
+      </ScrollView>
       <StatusBar style="dark" />
     </View>
   );
@@ -119,6 +154,10 @@ function OrchardScreen({
   initialPlants: PlantRecord[];
 }) {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
+  const { colors, overlay } = theme;
+  const styles = useThemedStyles(createStyles);
+  const { isAccessibilityText } = useTextScale();
   const mapRef = useRef<OrchardMapHandle | null>(null);
   const gpsRequestId = useRef(0);
 
@@ -640,7 +679,7 @@ function OrchardScreen({
       />
 
       <View
-        style={[styles.topStack, { paddingTop: insets.top + 8 }]}
+        style={[styles.topStack, { paddingTop: insets.top + spacing[8] }]}
         pointerEvents="box-none"
       >
         {ui.kind === 'idle' ? (
@@ -656,12 +695,12 @@ function OrchardScreen({
             ]}
           >
             {isLocating ? (
-              <ActivityIndicator color="#1b5e20" />
+              <ActivityIndicator color={colors.primary} />
             ) : (
               <SymbolView
                 name="safari"
                 size={24}
-                tintColor="#1b5e20"
+                tintColor={colors.primary}
                 accessibilityElementsHidden
                 importantForAccessibility="no"
               />
@@ -693,7 +732,7 @@ function OrchardScreen({
             <SymbolView
               name="mappin.and.ellipse"
               size={32}
-              tintColor="#4ade80"
+              tintColor={overlay.accent}
               accessibilityElementsHidden
               importantForAccessibility="no"
             />
@@ -715,7 +754,12 @@ function OrchardScreen({
         candidateAccuracy={candidate?.accuracy_m ?? null}
         banner={
           ui.kind === 'idle' && filterActive && plants.length > 0 ? (
-            <View style={styles.filterBanner}>
+            <View
+              style={[
+                styles.filterBanner,
+                isAccessibilityText && styles.filterBannerStacked,
+              ]}
+            >
               <Text style={styles.filterBannerText}>
                 {visiblePlants.length === 0
                   ? 'No plants match your filters'
@@ -724,6 +768,7 @@ function OrchardScreen({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Clear filters"
+                hitSlop={8}
                 onPress={handleClearFilter}
                 style={({ pressed }) => [
                   styles.filterBannerButton,
@@ -799,7 +844,7 @@ function OrchardScreen({
           ui.kind === 'editing' ||
           ui.kind === 'exploring' ||
           ui.kind === 'settings'
-            ? 'dark'
+            ? theme.statusBarStyle
             : 'light'
         }
       />
@@ -856,141 +901,155 @@ function RootScreen() {
 export default function App() {
   return (
     <SafeAreaProvider>
-      <RootScreen />
+      <ThemeProvider>
+        <RootScreen />
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  centre: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#fff',
-    paddingHorizontal: 28,
-  },
-  centreText: {
-    marginTop: 12,
-    fontSize: 16,
-    color: '#222',
-  },
-  errorTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#8a1c1c',
-    textAlign: 'center',
-  },
-  errorText: {
-    marginTop: 10,
-    fontSize: 15,
-    color: '#333',
-    textAlign: 'center',
-  },
-  topStack: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    paddingLeft: 16,
-    paddingRight: 16,
-  },
-  topBanners: {
-    flex: 1,
-  },
-  compass: {
-    width: 46,
-    height: 46,
-    minWidth: 46,
-    minHeight: 46,
-    borderRadius: 23,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.92)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(0, 0, 0, 0.25)',
-    shadowColor: '#000',
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
-  },
-  mapPromptWrap: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingBottom: 110,
-  },
-  mapPrompt: {
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 22,
-    paddingVertical: 18,
-    borderRadius: 16,
-    backgroundColor: 'rgba(14, 18, 14, 0.55)',
-  },
-  mapPromptTitle: {
-    fontSize: 19,
-    fontWeight: '700',
-    color: '#fff',
-    textAlign: 'center',
-  },
-  mapPromptSubtitle: {
-    fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.85)',
-    textAlign: 'center',
-  },
-  notice: {
-    marginBottom: 8,
-    backgroundColor: 'rgba(0, 0, 0, 0.78)',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  noticeText: {
-    color: '#fff',
-    fontSize: 14,
-    textAlign: 'center',
-  },
-  filterBanner: {
-    marginBottom: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.96)',
-    borderWidth: 1,
-    borderColor: '#1b5e20',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  filterBannerText: {
-    flex: 1,
-    color: '#1b5e20',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  filterBannerButton: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-  },
-  filterBannerButtonText: {
-    color: '#1b5e20',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  pressed: {
-    opacity: 0.6,
-  },
-});
+function createStyles(theme: Theme) {
+  const { colors, overlay } = theme;
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+    },
+    centre: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.background,
+      paddingHorizontal: spacing[28],
+    },
+    centreText: {
+      marginTop: spacing[12],
+      ...typography.body,
+    },
+    errorContent: {
+      flexGrow: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: spacing[28],
+    },
+    errorTitle: {
+      ...typography.heading,
+      fontWeight: '600',
+      textAlign: 'center',
+    },
+    errorText: {
+      marginTop: spacing[10],
+      ...typography.bodySmall,
+      textAlign: 'center',
+    },
+    topStack: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing[10],
+      paddingLeft: spacing[16],
+      paddingRight: spacing[16],
+    },
+    topBanners: {
+      flex: 1,
+    },
+    compass: {
+      width: 46,
+      height: 46,
+      minWidth: 46,
+      minHeight: 46,
+      borderRadius: radii[23],
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: overlay.lightSurface,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: overlay.lightBorder,
+      shadowColor: overlay.shadow,
+      shadowOpacity: 0.25,
+      shadowRadius: 4,
+      shadowOffset: { width: 0, height: 2 },
+      elevation: 3,
+    },
+    mapPromptWrap: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: spacing[24],
+      paddingBottom: spacing[110],
+    },
+    mapPrompt: {
+      alignItems: 'center',
+      gap: spacing[6],
+      paddingHorizontal: spacing[22],
+      paddingVertical: spacing[18],
+      borderRadius: radii[16],
+      backgroundColor: overlay.darkScrim,
+    },
+    mapPromptTitle: {
+      ...typography.title,
+      color: overlay.onDark,
+      textAlign: 'center',
+    },
+    mapPromptSubtitle: {
+      ...typography.small,
+      color: overlay.onDarkMuted,
+      textAlign: 'center',
+    },
+    notice: {
+      marginBottom: spacing[8],
+      backgroundColor: overlay.darkToast,
+      borderRadius: radii[10],
+      paddingHorizontal: spacing[14],
+      paddingVertical: spacing[10],
+    },
+    noticeText: {
+      color: overlay.onDark,
+      ...typography.small,
+      textAlign: 'center',
+    },
+    filterBanner: {
+      marginBottom: spacing[10],
+      backgroundColor: overlay.lightSurface,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      borderRadius: radii[12],
+      paddingHorizontal: spacing[14],
+      paddingVertical: spacing[6],
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing[10],
+    },
+    filterBannerStacked: {
+      flexDirection: 'column',
+      alignItems: 'stretch',
+    },
+    filterBannerText: {
+      flex: 1,
+      color: colors.primary,
+      ...typography.small,
+      fontWeight: '600',
+    },
+    filterBannerButton: {
+      minWidth: MIN_TOUCH_TARGET,
+      minHeight: MIN_TOUCH_TARGET,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: spacing[6],
+    },
+    filterBannerButtonText: {
+      color: colors.primary,
+      ...typography.bodySmall,
+      fontWeight: '700',
+      textAlign: 'center',
+    },
+    pressed: {
+      opacity: PRESSED_OPACITY,
+    },
+  });
+}

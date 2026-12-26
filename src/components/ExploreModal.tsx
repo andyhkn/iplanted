@@ -68,7 +68,7 @@ export default function ExploreModal(props: ExploreModalProps) {
   const seasonalHint =
     draft.monthChoice === null
       ? draft.activities.length === 0
-        ? 'No seasonal filter.'
+        ? null
         : 'Showing plants with any chosen activity, in any month.'
       : draft.activities.length === 0
         ? `Showing plants with any activity in ${activeMonthLabel}.`
@@ -135,13 +135,7 @@ export default function ExploreModal(props: ExploreModalProps) {
     >
       <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
         <View style={[styles.header, styles.padded]}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={onClose}
-            style={styles.headerButton}
-          >
-            <Text style={styles.headerButtonText}>Close</Text>
-          </Pressable>
+          <View style={styles.headerButton} />
           <Text accessibilityRole="header" style={styles.heading}>
             Explore
           </Text>
@@ -159,7 +153,7 @@ export default function ExploreModal(props: ExploreModalProps) {
                 <Text style={styles.headerButtonText}>Back</Text>
               </Pressable>
               <Text accessibilityRole="header" style={styles.heading}>
-                Common species
+                Common name
               </Text>
               <View style={styles.headerButton} />
             </View>
@@ -180,7 +174,7 @@ export default function ExploreModal(props: ExploreModalProps) {
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.pickerRowText}>All species</Text>
+                <Text style={styles.pickerRowText}>All</Text>
                 {draft.speciesCommon === null ? (
                   <Text style={styles.tick}>Selected</Text>
                 ) : null}
@@ -210,7 +204,7 @@ export default function ExploreModal(props: ExploreModalProps) {
               })}
               {speciesOptions.length === 0 ? (
                 <Text style={styles.empty}>
-                  No common species for this category yet.
+                  No common names for this category yet.
                 </Text>
               ) : null}
             </ScrollView>
@@ -221,6 +215,8 @@ export default function ExploreModal(props: ExploreModalProps) {
           <Text accessibilityRole="header" style={styles.sectionTitle}>
             Find plants
           </Text>
+
+          <Text style={styles.label}>By category</Text>
 
           <View style={styles.chipRow}>
             <Pressable
@@ -239,7 +235,7 @@ export default function ExploreModal(props: ExploreModalProps) {
                   draft.category === null && styles.chipTextSelected,
                 ]}
               >
-                All categories
+                All
               </Text>
             </Pressable>
             {ORCHARD_CATEGORIES.map((category) => {
@@ -271,6 +267,8 @@ export default function ExploreModal(props: ExploreModalProps) {
             })}
           </View>
 
+          <Text style={styles.label}>By name</Text>
+
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ expanded: false }}
@@ -285,9 +283,11 @@ export default function ExploreModal(props: ExploreModalProps) {
                 draft.speciesCommon !== null ? styles.valueText : styles.placeholder
               }
             >
-              {draft.speciesCommon ?? 'Common name'}
+              {draft.speciesCommon ?? 'All'}
             </Text>
-            <Text style={styles.changeText}>Change</Text>
+            {draft.speciesCommon !== null ? (
+              <Text style={styles.changeText}>Change</Text>
+            ) : null}
           </Pressable>
 
           <Text accessibilityRole="header" style={styles.sectionTitle}>
@@ -335,7 +335,9 @@ export default function ExploreModal(props: ExploreModalProps) {
             </Pressable>
           </View>
 
-          <Text style={styles.hint}>{seasonalHint}</Text>
+          {seasonalHint !== null ? (
+            <Text style={styles.hint}>{seasonalHint}</Text>
+          ) : null}
 
           <View style={styles.tiles}>
             {ACTIVITY_TYPES.map((type) => {
@@ -490,14 +492,14 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: '#222',
-    marginTop: 14,
-    marginBottom: 6,
+    marginTop: 16,
+    marginBottom: 2,
   },
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginTop: 14,
+    marginTop: 8,
   },
   chip: {
     minHeight: 44,
@@ -522,7 +524,7 @@ const styles = StyleSheet.create({
   },
   selectButton: {
     minHeight: 48,
-    marginTop: 14,
+    marginTop: 8,
     borderWidth: 1,
     borderColor: '#9a9a9a',
     borderRadius: 10,

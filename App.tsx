@@ -17,7 +17,7 @@ import OrchardMap, {
 } from './src/components/iPlanted';
 import PlacementControls from './src/components/PlacementControls';
 import PlantDetailModal from './src/components/PlantDetailModal';
-import SpeciesFilterModal from './src/components/SpeciesFilterModal';
+import ExploreModal from './src/components/ExploreModal';
 import SettingsModal from './src/components/SettingsModal';
 import PlantFormModal, {
   type PlantFormValues,
@@ -39,9 +39,12 @@ import {
 } from './src/features/locationService';
 import { exportPlantsCsv } from './src/features/csvExport';
 import {
-  groupSpeciesCommon,
-  speciesMatchesFilter,
-} from './src/domain/speciesFilter';
+  createExploreFilter,
+  filterPlants,
+  isExploreFilterActive,
+  plantMatchesExploreFilter,
+  type ExploreFilter,
+} from './src/domain/exploreFilter';
 
 const NZ_OVERVIEW: Coordinates = { latitude: -41.2, longitude: 173.2 };
 
@@ -52,7 +55,7 @@ type UiState =
   | { kind: 'viewing'; plantId: string }
   | { kind: 'editing'; plantId: string }
   | { kind: 'adjusting'; plantId: string; candidate: PlantCandidate | null }
-  | { kind: 'filtering' }
+  | { kind: 'exploring' }
   | { kind: 'settings' };
 
 type BootState =
@@ -121,7 +124,9 @@ function OrchardScreen({
   const [initialCamera] = useState(() => getInitialCamera(initialPlants));
   const [myLocationEnabled, setMyLocationEnabled] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
-  const [filterSpecies, setFilterSpecies] = useState<string | null>(null);
+  const [exploreFilter, setExploreFilter] = useState<ExploreFilter>(() =>
+    createExploreFilter(),
+  );
   const [isExporting, setIsExporting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -308,10 +313,10 @@ function OrchardScreen({
       });
       await refreshPlants();
       const filterCleared =
-        filterSpecies !== null &&
-        !speciesMatchesFilter(saved.species_common, filterSpecies);
+        isExploreFilterActive(exploreFilter) &&
+        !plantMatchesExploreFilter(saved, exploreFilter);
       if (filterCleared) {
-        setFilterSpecies(null);
+        setExploreFilter(createExploreFilter());
       }
       setUi({ kind: 'idle' });
       setNotice(
@@ -339,10 +344,10 @@ function OrchardScreen({
       }
       await refreshPlants();
       const filterCleared =
-        filterSpecies !== null &&
-        !speciesMatchesFilter(updated.species_common, filterSpecies);
+        isExploreFilterActive(exploreFilter) &&
+        !plantMatchesExploreFilter(updated, exploreFilter);
       if (filterCleared) {
-        setFilterSpecies(null);
+        setExploreFilter(createExploreFilter());
       }
       setUi({ kind: 'viewing', plantId: active.plantId });
       setNotice(
@@ -399,12 +404,10 @@ function OrchardScreen({
       const remaining = await repository.getAllPlants();
       setPlants(remaining);
       if (
-        filterSpecies !== null &&
-        !remaining.some((plant) =>
-          speciesMatchesFilter(plant.species_common, filterSpecies),
-        )
+        isExploreFilterActive(exploreFilter) &&
+        filterPlants(remaining, exploreFilter).length === 0
       ) {
-        setFilterSpecies(null);
+        setExploreFilter(createExploreFilter());
       }
       setUi({ kind: 'idle' });
       setNotice('Plant deleted.');
@@ -417,9 +420,9 @@ function OrchardScreen({
     }
   }
 
-  function handleOpenFilter() {
+  function handleOpenExplore() {
     setNotice(null);
-    setUi({ kind: 'filtering' });
+    setUi({ kind: 'exploring' });
   }
 
   function handleOpenSettings() {
@@ -431,13 +434,19 @@ function OrchardScreen({
     setUi({ kind: 'idle' });
   }
 
-  function handleSelectFilter(species: string | null) {
-    setFilterSpecies(species);
+  function handleApplyExploreFilter(next: ExploreFilter) {
+    setExploreFilter(next);
     setUi({ kind: 'idle' });
+    setNotice(null);
   }
 
   function handleClearFilter() {
-    setFilterSpecies(null);
+    setExploreFilter(createExploreFilter());
+  }
+
+  function handleLocateFromExplore() {
+    setUi({ kind: 'idle' });
+    void handleLocateMe();
   }
 
   async function handleExportCsv() {
@@ -536,15 +545,8 @@ function OrchardScreen({
       ? (plants.find((item) => item.id === ui.plantId) ?? null)
       : null;
 
-  const speciesOptions = groupSpeciesCommon(
-    plants.map((plant) => plant.species_common),
-  );
-  const visiblePlants =
-    filterSpecies === null
-      ? plants
-      : plants.filter((plant) =>
-          speciesMatchesFilter(plant.species_common, filterSpecies),
-        );
+  const visiblePlants = filterPlants(plants, exploreFilter);
+  const filterActive = isExploreFilterActive(exploreFilter);
 
   return (
     <View style={styles.container}>
@@ -570,21 +572,25 @@ function OrchardScreen({
         </View>
       ) : null}
 
-      {ui.kind === 'idle' &&
-      filterSpecies !== null &&
-      visiblePlants.length === 0 &&
-      notice === null ? (
-        <View style={[styles.filterEmpty, { top: insets.top + 10 }]}>
-          <Text style={styles.noticeText}>No plants match this filter.</Text>
+      {ui.kind === 'idle' && filterActive && plants.length > 0 ? (
+        <View style={[styles.filterBanner, { bottom: insets.bottom + 92 }]}>
+          <Text style={styles.filterBannerText}>
+            {visiblePlants.length === 0
+              ? 'No plants match your filters'
+              : `Showing ${visiblePlants.length} of ${plants.length} plants`}
+          </Text>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Clear filters"
             onPress={handleClearFilter}
             style={({ pressed }) => [
-              styles.filterEmptyButton,
+              styles.filterBannerButton,
               pressed && styles.pressed,
             ]}
           >
-            <Text style={styles.filterEmptyButtonText}>Clear filter</Text>
+            <Text style={styles.filterBannerButtonText}>
+              {visiblePlants.length === 0 ? 'Clear filters' : 'Clear'}
+            </Text>
           </Pressable>
         </View>
       ) : null}
@@ -606,15 +612,9 @@ function OrchardScreen({
         isLocating={isLocating}
         candidateIsGps={candidate?.location_source === 'gps'}
         candidateAccuracy={candidate?.accuracy_m ?? null}
-        activeFilterLabel={
-          filterSpecies !== null
-            ? `${visiblePlants.length} of ${plants.length}`
-            : null
-        }
         onAdd={handleAddPlacing}
-        onExplore={handleOpenFilter}
+        onExplore={handleOpenExplore}
         onSettings={handleOpenSettings}
-        onLocateMe={() => void handleLocateMe()}
         onUseMyLocation={() => void handleUseMyLocation()}
         onCancel={
           mapMode === 'adjusting' ? handleCancelAdjust : handleCancelPlacing
@@ -636,13 +636,13 @@ function OrchardScreen({
         />
       ) : null}
 
-      {ui.kind === 'filtering' ? (
-        <SpeciesFilterModal
-          options={speciesOptions}
-          activeSpecies={filterSpecies}
-          visibleCount={visiblePlants.length}
-          totalCount={plants.length}
-          onSelect={handleSelectFilter}
+      {ui.kind === 'exploring' ? (
+        <ExploreModal
+          filter={exploreFilter}
+          plants={plants}
+          isLocating={isLocating}
+          onApply={handleApplyExploreFilter}
+          onLocateMe={handleLocateFromExplore}
           onClose={() => setUi({ kind: 'idle' })}
         />
       ) : null}
@@ -767,26 +767,34 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: 'center',
   },
-  filterEmpty: {
+  filterBanner: {
     position: 'absolute',
     left: 16,
     right: 16,
-    backgroundColor: 'rgba(0, 0, 0, 0.78)',
-    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    borderWidth: 1,
+    borderColor: '#1b5e20',
+    borderRadius: 12,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 6,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  filterEmptyButton: {
+  filterBannerText: {
+    flex: 1,
+    color: '#1b5e20',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  filterBannerButton: {
     minHeight: 44,
     justifyContent: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
   },
-  filterEmptyButtonText: {
-    color: '#b9f6ca',
-    fontSize: 14,
+  filterBannerButtonText: {
+    color: '#1b5e20',
+    fontSize: 15,
     fontWeight: '700',
   },
   pressed: {

@@ -10,11 +10,9 @@ export interface PlacementControlsProps {
   isLocating: boolean;
   candidateIsGps: boolean;
   candidateAccuracy: number | null;
-  activeFilterLabel: string | null;
   onAdd: () => void;
   onExplore: () => void;
   onSettings: () => void;
-  onLocateMe: () => void;
   onUseMyLocation: () => void;
   onCancel: () => void;
   onContinue: () => void;
@@ -29,11 +27,9 @@ export default function PlacementControls(props: PlacementControlsProps) {
     isLocating,
     candidateIsGps,
     candidateAccuracy,
-    activeFilterLabel,
     onAdd,
     onExplore,
     onSettings,
-    onLocateMe,
     onUseMyLocation,
     onCancel,
     onContinue,
@@ -146,43 +142,6 @@ export default function PlacementControls(props: PlacementControlsProps) {
         </>
       ) : (
         <>
-          {activeFilterLabel !== null ? (
-            <View style={styles.filterChip}>
-              <SymbolView
-                name="line.3.horizontal.decrease"
-                size={14}
-                tintColor="#1b5e20"
-              />
-              <Text style={styles.filterChipText}>
-                Showing {activeFilterLabel} plants
-              </Text>
-            </View>
-          ) : null}
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Locate me on the map"
-            disabled={isLocating}
-            onPress={onLocateMe}
-            style={({ pressed }) => [
-              styles.locateButton,
-              (pressed || isLocating) && styles.pressed,
-            ]}
-          >
-            {isLocating ? (
-              <ActivityIndicator color="#1b5e20" />
-            ) : (
-              <>
-                <SymbolView
-                  name="location.fill"
-                  size={16}
-                  tintColor="#1b5e20"
-                />
-                <Text style={styles.locateText}>Locate Me</Text>
-              </>
-            )}
-          </Pressable>
-
           <View style={styles.actionRow}>
             <Pressable
               accessibilityRole="button"
@@ -310,31 +269,6 @@ const styles = StyleSheet.create({
     color: '#333',
     fontSize: 15,
     fontWeight: '600',
-  },
-  filterChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 6,
-  },
-  filterChipText: {
-    fontSize: 13,
-    color: '#1b5e20',
-    fontWeight: '600',
-  },
-  locateButton: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginBottom: 8,
-  },
-  locateText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#1b5e20',
   },
   actionRow: {
     flexDirection: 'row',

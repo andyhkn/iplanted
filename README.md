@@ -14,10 +14,10 @@ iPlanted is a single-screen iPhone app for a home orchard. It stores plants in a
 
 - **Add** places a new plant by tapping the map.
 - **Explore** filters by category, common name, this month or next month, and seasonal activities, then shows only the matching pins.
-- **Locate Me** (inside Explore) centres the map on your current location and keeps your chosen filters.
+- **Locate** centres the map on your current location.
 - **Settings** exports and imports the CSV.
 
-Each plant has three independent identification fields: category, common species and variety. At least one is required. The optional planted date is a local calendar date. Rootstock, pollination and notes are optional.
+Each plant has three independent identification fields: category, common species and variety. At least one is required. The optional planted date is a local calendar date. Pollination type, an Other pollination description, pollination group, rootstock and notes are optional.
 
 There are no accounts, no server, no photos and no analytics. All data stays on the phone.
 
@@ -56,27 +56,31 @@ npx expo-doctor
 - Offline satellite imagery is **not** guaranteed. Manual tap-to-place needs map imagery, so it may not work with no connection.
 - Typical phone GPS accuracy outdoors is about 3 to 10 m, and it is worse under tree canopy. The app shows the reported accuracy and lets you tap to refine.
 - There is no map clustering. Very close pins can overlap.
-- CSV files cannot be imported in version 1.
 - Explore filters use category, common name and seasonal activities. There is no variety search.
+- Schema version 3 resets the test tables on purpose, so records saved in earlier Expo Go previews are gone after the upgrade.
 
-## CSV format (version 2)
+## CSV format (version 3)
 
 The export is UTF-8 with a byte-order mark, CRLF line endings and one header row.
 
 ```text
-id,category,species_common,variety,planted_date,latitude,longitude,accuracy_m,location_source,rootstock,pollination,notes,created_at,updated_at,flowering_months,spray_months,fruit_thinning_months,feed_months,harvest_months,prune_months
+id,category,species_common,variety,planted_date,latitude,longitude,accuracy_m,location_source,rootstock,pollination_type,pollination_type_other,pollination_group,notes,created_at,updated_at,flowering_months,spray_months,fruit_thinning_months,feed_months,harvest_months,prune_months
 ```
 
+- **Pollination type** is one of the 10 fixed labels: `Self-fertile`, `Partially self-fertile`, `Requires cross-pollination`, `Type A`, `Type B`, `Male`, `Female`, `Not applicable`, `Unknown` or `Other`. An empty cell is allowed and means no type is saved.
+- **Other pollination description** is free text and is allowed only when the type is `Other`. Any other row with text in this column is refused.
+- **Pollination group** is free text, for example `1`, `2`, `A` or `B`. There is no fixed list.
+
 - **Months** use semicolons and sorted numbers, for example `9;10;11`. An empty cell means no month. Hyphens and slashes are never used, because Numbers and Excel turn them into dates.
-- **Your text is protected.** A text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so a spreadsheet cannot run it as a formula. The numeric and month columns are never changed.
+- **Your text is protected.** A text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so a spreadsheet cannot run it as a formula. This applies to `category`, `species_common`, `variety`, `rootstock`, `pollination_type_other`, `pollination_group` and `notes`. The numeric, enum and month columns are never changed.
 - **Import removes exactly one leading `'`** when the cell matches `'` followed by `=`, `+`, `-`, `@`, a tab or a carriage return. This is why a note that really starts with `=` comes back as `=` and not as `'=`.
 - **The file name** stays `orchard-plants-YYYY-MM-DD.csv`.
 
 ### Import rules
 
-- The header row must be exactly the 20 columns above, in this order. Anything else is refused as "not an iPlanted CSV file".
+- The header row must be exactly the 22 columns above, in this order. Anything else, including an older 14- or 20-column file, is refused as "not an iPlanted CSV file".
 - The whole file is checked before the database is touched. Bad rows are refused with a short message and up to five row hints, for example `Row 4: Apple belongs under Fruit, not Nut.`
-- Checks: unique non-empty `id`; at least one of category, common species or variety; a known category; a species that matches its category; a real `planted_date`; latitude in -90 to 90 and longitude in -180 to 180; `location_source` of `gps` or `manual`; no `accuracy_m` on a manual position; months from 1 to 12 with no repeats; valid `created_at` and `updated_at` times.
+- Checks: unique non-empty `id`; at least one of category, common species or variety; a known category; a species that matches its category; a real `planted_date`; latitude in -90 to 90 and longitude in -180 to 180; `location_source` of `gps` or `manual`; no `accuracy_m` on a manual position; months from 1 to 12 with no repeats; valid `created_at` and `updated_at` times; a `pollination_type` from the 10 labels; no `pollination_type_other` text unless the type is `Other`.
 - A valid file asks for confirmation, then **deletes every plant and activity and inserts the file**, all inside one transaction. If anything fails, the old records come back unchanged.
 - A file with only the header row is valid. It replaces your plants with an empty list, so the warning says so first.
 

@@ -1,3 +1,5 @@
+import type { ActivityType, PlantActivities } from './activities';
+
 export type LocationSource = 'gps' | 'manual';
 
 export interface Coordinates {
@@ -26,6 +28,7 @@ export interface PlantRecord {
   notes: string | null;
   created_at: string; // UTC ISO timestamp
   updated_at: string; // UTC ISO timestamp
+  activities: PlantActivities;
 }
 
 /** Values accepted when a plant is created or edited. */
@@ -41,6 +44,7 @@ export interface PlantInput {
   rootstock?: string | null;
   pollination?: string | null;
   notes?: string | null;
+  activities?: Partial<Record<ActivityType, readonly number[]>>;
 }
 
 /** Values accepted when only the map position changes. */

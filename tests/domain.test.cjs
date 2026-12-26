@@ -17,8 +17,17 @@ const {
 const {
   COMMON_SPECIES,
   ORCHARD_CATEGORIES,
+  findCategoryForSpecies,
   getPreferredSpeciesLabel,
+  getSpeciesForCategory,
+  isSpeciesConsistentWithCategory,
+  isValidCategory,
 } = require('../.test-build/src/domain/taxonomy.js');
+const {
+  ACTIVITY_TYPES,
+  createEmptyActivities,
+  normalizeActivities,
+} = require('../.test-build/src/domain/activities.js');
 
 const base = {
   latitude: -39.6395,
@@ -34,7 +43,7 @@ function expectInvalid(input, field) {
 }
 
 test('each identification field can stand alone', () => {
-  const category = validatePlantInput({ ...base, category: 'Fruit tree' });
+  const category = validatePlantInput({ ...base, category: 'Fruit' });
   assert.equal(category.species_common, null);
   assert.equal(category.variety, null);
 
@@ -48,7 +57,7 @@ test('each identification field can stand alone', () => {
 });
 
 test('identification field check trims spaces and unicode whitespace', () => {
-  assert.equal(hasIdentificationField('Fruit tree', null, null), true);
+  assert.equal(hasIdentificationField('Fruit', null, null), true);
   assert.equal(hasIdentificationField(null, ' Apple ', null), true);
   assert.equal(hasIdentificationField(null, null, 'Braeburn'), true);
   assert.equal(hasIdentificationField(' ', '\t', '\n'), false);
@@ -70,7 +79,7 @@ test('all three identification fields may be empty text and fail', () => {
 test('trims identification text and turns blank optional values into null', () => {
   const value = validatePlantInput({
     ...base,
-    category: '  Fruit tree  ',
+    category: '  Fruit  ',
     species_common: '  ',
     variety: ' Braeburn ',
     planted_date: null,
@@ -79,7 +88,7 @@ test('trims identification text and turns blank optional values into null', () =
     notes: '  ',
   });
 
-  assert.equal(value.category, 'Fruit tree');
+  assert.equal(value.category, 'Fruit');
   assert.equal(value.species_common, null);
   assert.equal(value.variety, 'Braeburn');
   assert.equal(value.planted_date, null);
@@ -173,7 +182,7 @@ test('normalizeText trims unicode whitespace to null', () => {
 test('display label follows variety, species, category, unnamed', () => {
   assert.equal(
     getDisplayLabel({
-      category: 'Fruit tree',
+      category: 'Fruit',
       species_common: 'Apple',
       variety: 'Braeburn',
     }),
@@ -181,7 +190,7 @@ test('display label follows variety, species, category, unnamed', () => {
   );
   assert.equal(
     getDisplayLabel({
-      category: 'Fruit tree',
+      category: 'Fruit',
       species_common: 'Apple',
       variety: '  ',
     }),
@@ -189,11 +198,11 @@ test('display label follows variety, species, category, unnamed', () => {
   );
   assert.equal(
     getDisplayLabel({
-      category: 'Fruit tree',
+      category: 'Fruit',
       species_common: null,
       variety: null,
     }),
-    'Fruit tree',
+    'Fruit',
   );
   assert.equal(
     getDisplayLabel({ category: ' ', species_common: null, variety: null }),
@@ -210,15 +219,103 @@ test('species group is case-insensitive and keeps a preferred label', () => {
   assert.deepEqual(groupSpeciesCommon([null, '', '  ']), []);
 });
 
-test('bundled taxonomy is sorted and known values get title case', () => {
-  assert.ok(ORCHARD_CATEGORIES.includes('Fruit tree'));
-  assert.ok(ORCHARD_CATEGORIES.includes('Other orchard plant'));
-  assert.ok(COMMON_SPECIES.includes('Apple'));
-  assert.ok(COMMON_SPECIES.includes('Walnut'));
-  assert.deepEqual(
-    [...COMMON_SPECIES].sort((a, b) => a.localeCompare(b)),
-    [...COMMON_SPECIES],
-  );
+test('taxonomy has the 6 approved categories and no duplicates', () => {
+  assert.deepEqual([...ORCHARD_CATEGORIES], [
+    'Fruit',
+    'Nut',
+    'Berries',
+    'Vines',
+    'Herbs and spices',
+    'Other',
+  ]);
+
+  const all = [];
+  for (const category of ORCHARD_CATEGORIES) {
+    const species = getSpeciesForCategory(category);
+    assert.ok(species.length > 0, category);
+    assert.deepEqual(
+      [...species].sort((a, b) => a.localeCompare(b)),
+      species,
+      `${category} is sorted`,
+    );
+    all.push(...species.map((value) => value.toLowerCase()));
+  }
+  assert.equal(new Set(all).size, all.length, 'no species appears twice');
+  assert.equal(new Set(all).size, COMMON_SPECIES.length);
+});
+
+test('berry list includes Blackcurrant and stays alphabetical', () => {
+  const berries = getSpeciesForCategory('berries');
+  assert.equal(berries.length, 24);
+  assert.ok(berries.includes('Blackcurrant'));
+  assert.equal(berries.indexOf('Blackcurrant'), berries.indexOf('Blueberry') - 1);
+  assert.ok(getSpeciesForCategory('Berries').includes('Wineberry (Makomako)'));
+});
+
+test('known species keep their canonical spelling and category', () => {
   assert.equal(getPreferredSpeciesLabel('apple'), 'Apple');
+  assert.equal(getPreferredSpeciesLabel(' nashi pear '), 'Nashi pear');
   assert.equal(getPreferredSpeciesLabel('unknown fruit'), null);
+  assert.equal(findCategoryForSpecies('wineberry (makomako)'), 'Berries');
+  assert.equal(findCategoryForSpecies('Tea'), 'Other');
+  assert.equal(isValidCategory('herbs and spices'), true);
+  assert.equal(isValidCategory('Fruit tree'), false);
+});
+
+test('bundled species must match their category and custom species are allowed', () => {
+  assert.equal(isSpeciesConsistentWithCategory('Nut', 'Apple'), false);
+  assert.equal(isSpeciesConsistentWithCategory('Fruit', 'apple'), true);
+  assert.equal(isSpeciesConsistentWithCategory(null, 'Apple'), true);
+  assert.equal(isSpeciesConsistentWithCategory('Nut', 'Plumcot'), true);
+  assert.equal(isSpeciesConsistentWithCategory('Nut', null), true);
+  assert.equal(isSpeciesConsistentWithCategory('', ''), true);
+
+  expectInvalid(
+    { ...base, category: 'Nut', species_common: 'Apple' },
+    'species_common',
+  );
+  expectInvalid(
+    { ...base, category: 'Fruit tree', species_common: 'Apple' },
+    'category',
+  );
+
+  const custom = validatePlantInput({
+    ...base,
+    category: 'Nut',
+    species_common: 'Plumcot',
+  });
+  assert.equal(custom.species_common, 'Plumcot');
+});
+
+test('activities normalise months, drop invalid values and keep fixed order', () => {
+  const empty = createEmptyActivities();
+  assert.deepEqual(empty, {
+    flowering: [],
+    spray: [],
+    fruit_thinning: [],
+    feed: [],
+    harvest: [],
+    prune: [],
+  });
+  assert.deepEqual(
+    Object.keys(empty),
+    [...ACTIVITY_TYPES],
+  );
+
+  const activities = normalizeActivities({
+    harvest: [10, 9, 10, 13, 0, 3.5, 1],
+    feed: [2, 2],
+    unknown: [4],
+  });
+  assert.deepEqual(activities.harvest, [1, 9, 10]);
+  assert.deepEqual(activities.feed, [2]);
+  assert.deepEqual(activities.prune, []);
+
+  const value = validatePlantInput({
+    ...base,
+    species_common: 'Apple',
+    activities: { flowering: [11, 10] },
+  });
+  assert.deepEqual(value.activities.flowering, [10, 11]);
+  assert.deepEqual(value.activities.spray, []);
 });

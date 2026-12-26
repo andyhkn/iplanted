@@ -21,7 +21,12 @@ import type { PlantCandidate, PlantRecord } from '../domain/plant';
 import { hasIdentificationField } from '../domain/validation';
 import { formatLocalDate, parseLocalDate, todayLocalDate } from '../utils/dates';
 import { useReduceMotion } from '../hooks/useReduceMotion';
-import { COMMON_SPECIES, ORCHARD_CATEGORIES } from '../domain/taxonomy';
+import {
+  COMMON_SPECIES,
+  ORCHARD_CATEGORIES,
+  getSpeciesForCategory,
+  isSpeciesConsistentWithCategory,
+} from '../domain/taxonomy';
 import SearchablePicker from './SearchablePicker';
 
 export interface PlantFormValues {
@@ -254,6 +259,9 @@ export default function PlantFormModal(props: PlantFormModalProps) {
               options={ORCHARD_CATEGORIES}
               onSelect={(value) => {
                 setCategory(value);
+                if (!isSpeciesConsistentWithCategory(value, speciesCommon)) {
+                  setSpeciesCommon(null);
+                }
                 setPicker(null);
               }}
               onClose={() => setPicker(null)}
@@ -262,7 +270,11 @@ export default function PlantFormModal(props: PlantFormModalProps) {
             <SearchablePicker
               title="Common species"
               value={speciesCommon}
-              options={COMMON_SPECIES}
+              options={
+                category !== null
+                  ? getSpeciesForCategory(category)
+                  : COMMON_SPECIES
+              }
               onSelect={(value) => {
                 setSpeciesCommon(value);
                 setPicker(null);

@@ -13,7 +13,7 @@ const {
 function makePlant(overrides = {}) {
   return {
     id: '11111111-1111-4111-8111-111111111111',
-    category: 'Fruit tree',
+    category: 'Fruit',
     species_common: 'Apple',
     variety: 'Braeburn',
     planted_date: '2026-12-24',

@@ -66,6 +66,7 @@ export function openAppDatabase(): Promise<AppDatabase> {
     openPromise = (async () => {
       const raw = await SQLite.openDatabaseAsync('iplanted.db');
       await raw.execAsync('PRAGMA journal_mode = WAL;');
+      await raw.execAsync('PRAGMA foreign_keys = ON;');
       const database = new ExpoDatabase(raw);
       await migrate(database);
       return database;

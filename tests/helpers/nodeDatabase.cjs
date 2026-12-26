@@ -5,6 +5,8 @@ const Database = sqlite.Database ?? sqlite.DatabaseSync;
 class NodeDatabase {
   constructor(filename) {
     this.database = new Database(filename);
+    this.database.exec('PRAGMA journal_mode = WAL;');
+    this.database.exec('PRAGMA foreign_keys = ON;');
   }
 
   async execAsync(sql) {

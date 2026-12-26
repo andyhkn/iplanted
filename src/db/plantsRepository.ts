@@ -1,3 +1,9 @@
+import {
+  ACTIVITY_TYPES,
+  createEmptyActivities,
+  type ActivityType,
+  type PlantActivities,
+} from '../domain/activities';
 import type {
   PlantInput,
   PlantLocationInput,
@@ -16,6 +22,14 @@ export interface RepositoryOptions {
   newId?: () => string;
 }
 
+type PlantRow = Omit<PlantRecord, 'activities'>;
+
+interface ActivityRow {
+  plant_id: string;
+  activity_type: ActivityType;
+  month: number;
+}
+
 function defaultId(): string {
   const generator = (
     globalThis as { crypto?: { randomUUID?: () => string } }
@@ -27,7 +41,7 @@ function defaultId(): string {
   return id;
 }
 
-function toPlant(row: PlantRecord): PlantRecord {
+function toPlant(row: PlantRow, activities: PlantActivities): PlantRecord {
   return {
     id: row.id,
     category: row.category,
@@ -43,7 +57,45 @@ function toPlant(row: PlantRecord): PlantRecord {
     notes: row.notes,
     created_at: row.created_at,
     updated_at: row.updated_at,
+    activities,
   };
+}
+
+function groupActivities(
+  rows: readonly ActivityRow[],
+): Map<string, PlantActivities> {
+  const byPlant = new Map<string, PlantActivities>();
+  for (const row of rows) {
+    let activities = byPlant.get(row.plant_id);
+    if (activities === undefined) {
+      activities = createEmptyActivities();
+      byPlant.set(row.plant_id, activities);
+    }
+    if (ACTIVITY_TYPES.includes(row.activity_type)) {
+      activities[row.activity_type].push(Number(row.month));
+    }
+  }
+  for (const activities of byPlant.values()) {
+    for (const type of ACTIVITY_TYPES) {
+      activities[type].sort((left, right) => left - right);
+    }
+  }
+  return byPlant;
+}
+
+async function insertActivities(
+  db: AppDatabase,
+  plantId: string,
+  activities: PlantActivities,
+): Promise<void> {
+  for (const type of ACTIVITY_TYPES) {
+    for (const month of activities[type]) {
+      await db.runAsync(
+        'INSERT INTO plant_activities (plant_id, activity_type, month) VALUES (?, ?, ?)',
+        [plantId, type, month],
+      );
+    }
+  }
 }
 
 export function createPlantsRepository(
@@ -54,19 +106,35 @@ export function createPlantsRepository(
   const newId = options.newId ?? defaultId;
 
   async function getAllPlants(): Promise<PlantRecord[]> {
-    const rows = await db.getAllAsync<PlantRecord>(
+    const rows = await db.getAllAsync<PlantRow>(
       'SELECT * FROM plants ORDER BY created_at DESC, id ASC',
     );
-    return rows.map(toPlant);
+    const activityRows = await db.getAllAsync<ActivityRow>(
+      'SELECT plant_id, activity_type, month FROM plant_activities',
+    );
+    const byPlant = groupActivities(activityRows);
+
+    return rows.map((row) =>
+      toPlant(row, byPlant.get(row.id) ?? createEmptyActivities()),
+    );
   }
 
   async function getPlantById(id: string): Promise<PlantRecord | null> {
     const plantId = normalizePlantId(id);
-    const row = await db.getFirstAsync<PlantRecord>(
+    const row = await db.getFirstAsync<PlantRow>(
       'SELECT * FROM plants WHERE id = ?',
       [plantId],
     );
-    return row ? toPlant(row) : null;
+    if (row === null) {
+      return null;
+    }
+    const activityRows = await db.getAllAsync<ActivityRow>(
+      'SELECT plant_id, activity_type, month FROM plant_activities WHERE plant_id = ?',
+      [plantId],
+    );
+    const activities =
+      groupActivities(activityRows).get(plantId) ?? createEmptyActivities();
+    return toPlant(row, activities);
   }
 
   async function createPlant(input: PlantInput): Promise<PlantRecord> {
@@ -74,29 +142,32 @@ export function createPlantsRepository(
     const id = normalizePlantId(newId());
     const timestamp = now().toISOString();
 
-    await db.runAsync(
-      `INSERT INTO plants (
-        id, category, species_common, variety, planted_date,
-        latitude, longitude, accuracy_m, location_source,
-        rootstock, pollination, notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        id,
-        values.category,
-        values.species_common,
-        values.variety,
-        values.planted_date,
-        values.latitude,
-        values.longitude,
-        values.accuracy_m,
-        values.location_source,
-        values.rootstock,
-        values.pollination,
-        values.notes,
-        timestamp,
-        timestamp,
-      ],
-    );
+    await db.withTransactionAsync(async () => {
+      await db.runAsync(
+        `INSERT INTO plants (
+          id, category, species_common, variety, planted_date,
+          latitude, longitude, accuracy_m, location_source,
+          rootstock, pollination, notes, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          id,
+          values.category,
+          values.species_common,
+          values.variety,
+          values.planted_date,
+          values.latitude,
+          values.longitude,
+          values.accuracy_m,
+          values.location_source,
+          values.rootstock,
+          values.pollination,
+          values.notes,
+          timestamp,
+          timestamp,
+        ],
+      );
+      await insertActivities(db, id, values.activities);
+    });
 
     return {
       id,
@@ -116,34 +187,48 @@ export function createPlantsRepository(
     if (existing === null) {
       return null;
     }
+    const activities =
+      input.activities === undefined
+        ? existing.activities
+        : values.activities;
 
     const updatedAt = now().toISOString();
-    await db.runAsync(
-      `UPDATE plants SET
-        category = ?, species_common = ?, variety = ?, planted_date = ?,
-        latitude = ?, longitude = ?, accuracy_m = ?, location_source = ?,
-        rootstock = ?, pollination = ?, notes = ?, updated_at = ?
-      WHERE id = ?`,
-      [
-        values.category,
-        values.species_common,
-        values.variety,
-        values.planted_date,
-        values.latitude,
-        values.longitude,
-        values.accuracy_m,
-        values.location_source,
-        values.rootstock,
-        values.pollination,
-        values.notes,
-        updatedAt,
-        plantId,
-      ],
-    );
+    await db.withTransactionAsync(async () => {
+      await db.runAsync(
+        `UPDATE plants SET
+          category = ?, species_common = ?, variety = ?, planted_date = ?,
+          latitude = ?, longitude = ?, accuracy_m = ?, location_source = ?,
+          rootstock = ?, pollination = ?, notes = ?, updated_at = ?
+        WHERE id = ?`,
+        [
+          values.category,
+          values.species_common,
+          values.variety,
+          values.planted_date,
+          values.latitude,
+          values.longitude,
+          values.accuracy_m,
+          values.location_source,
+          values.rootstock,
+          values.pollination,
+          values.notes,
+          updatedAt,
+          plantId,
+        ],
+      );
+
+      if (input.activities !== undefined) {
+        await db.runAsync('DELETE FROM plant_activities WHERE plant_id = ?', [
+          plantId,
+        ]);
+        await insertActivities(db, plantId, activities);
+      }
+    });
 
     return {
       id: plantId,
       ...values,
+      activities,
       created_at: existing.created_at,
       updated_at: updatedAt,
     };
@@ -189,8 +274,51 @@ export function createPlantsRepository(
     if (existing === null) {
       return false;
     }
+    // ON DELETE CASCADE removes the plant's activity rows.
     await db.runAsync('DELETE FROM plants WHERE id = ?', [plantId]);
     return true;
+  }
+
+  /** Replace every record in one transaction. Used by CSV import. */
+  async function replaceAllPlants(
+    records: readonly PlantRecord[],
+  ): Promise<void> {
+    await db.withTransactionAsync(async () => {
+      await db.runAsync('DELETE FROM plant_activities');
+      await db.runAsync('DELETE FROM plants');
+
+      for (const record of records) {
+        const values = validatePlantInput({
+          ...record,
+          activities: record.activities,
+        });
+        const plantId = normalizePlantId(record.id);
+        await db.runAsync(
+          `INSERT INTO plants (
+            id, category, species_common, variety, planted_date,
+            latitude, longitude, accuracy_m, location_source,
+            rootstock, pollination, notes, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            plantId,
+            values.category,
+            values.species_common,
+            values.variety,
+            values.planted_date,
+            values.latitude,
+            values.longitude,
+            values.accuracy_m,
+            values.location_source,
+            values.rootstock,
+            values.pollination,
+            values.notes,
+            record.created_at,
+            record.updated_at,
+          ],
+        );
+        await insertActivities(db, plantId, values.activities);
+      }
+    });
   }
 
   async function getDistinctSpeciesCommon(): Promise<string[]> {
@@ -209,6 +337,7 @@ export function createPlantsRepository(
     updatePlant,
     updatePlantLocation,
     deletePlant,
+    replaceAllPlants,
     getDistinctSpeciesCommon,
   };
 }

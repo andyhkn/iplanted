@@ -3,7 +3,16 @@ import type {
   PlantInput,
   PlantLocationInput,
 } from './plant';
+import {
+  normalizeActivities,
+  type PlantActivities,
+} from './activities';
 import { isValidLocalDate } from '../utils/dates';
+import {
+  findCategoryForSpecies,
+  isSpeciesConsistentWithCategory,
+  isValidCategory,
+} from './taxonomy';
 
 export class ValidationError extends Error {
   readonly field: string;
@@ -27,6 +36,7 @@ export interface NormalizedPlantInput {
   rootstock: string | null;
   pollination: string | null;
   notes: string | null;
+  activities: PlantActivities;
 }
 
 export interface NormalizedLocationInput {
@@ -136,6 +146,21 @@ export function validatePlantInput(input: PlantInput): NormalizedPlantInput {
 
   validatePlantIdFields(category, speciesCommon, variety);
 
+  if (category !== null && !isValidCategory(category)) {
+    throw new ValidationError(
+      'category',
+      'Choose a category from the list.',
+    );
+  }
+
+  if (!isSpeciesConsistentWithCategory(category, speciesCommon)) {
+    const knownCategory = findCategoryForSpecies(speciesCommon ?? '');
+    throw new ValidationError(
+      'species_common',
+      `${speciesCommon} belongs under ${knownCategory}, not ${category}.`,
+    );
+  }
+
   const latitude = validateCoordinate(input.latitude, 'latitude');
   const longitude = validateCoordinate(input.longitude, 'longitude');
   const accuracy = validateAccuracy(input.accuracy_m);
@@ -160,6 +185,7 @@ export function validatePlantInput(input: PlantInput): NormalizedPlantInput {
     rootstock: normalizeText(input.rootstock),
     pollination: normalizeText(input.pollination),
     notes: normalizeText(input.notes),
+    activities: normalizeActivities(input.activities),
   };
 }
 

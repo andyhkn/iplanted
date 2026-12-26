@@ -17,7 +17,7 @@ const {
 } = require('./helpers/nodeDatabase.cjs');
 
 const sample = {
-  category: 'Fruit tree',
+  category: 'Fruit',
   species_common: 'Apple',
   variety: 'Braeburn',
   planted_date: null,
@@ -48,7 +48,7 @@ function makeRepository(db) {
 function insertStatement(overrides = {}) {
   const row = {
     id: 'raw-1',
-    category: 'Fruit tree',
+    category: 'Fruit',
     species_common: null,
     variety: null,
     planted_date: null,
@@ -72,18 +72,75 @@ function insertStatement(overrides = {}) {
   };
 }
 
-test('migration creates the schema and is idempotent', async () => {
+function fullRecord(overrides = {}) {
+  return {
+    id: 'replace-1',
+    category: 'Berries',
+    species_common: 'Blackcurrant',
+    variety: null,
+    planted_date: null,
+    latitude: -36.85,
+    longitude: 174.76,
+    accuracy_m: null,
+    location_source: 'manual',
+    rootstock: null,
+    pollination: null,
+    notes: null,
+    created_at: '2026-12-24T00:00:00.000Z',
+    updated_at: '2026-12-24T00:00:00.000Z',
+    activities: {
+      flowering: [],
+      spray: [],
+      fruit_thinning: [],
+      feed: [],
+      harvest: [12],
+      prune: [],
+    },
+    ...overrides,
+  };
+}
+
+test('migration creates schema v2 with foreign keys on and is idempotent', async () => {
   const db = openNodeDatabase();
   assert.equal(await getSchemaVersion(db), 0);
   await migrate(db);
   assert.equal(await getSchemaVersion(db), SCHEMA_VERSION);
-  await migrate(db);
-  assert.equal(await getSchemaVersion(db), SCHEMA_VERSION);
+  assert.equal(SCHEMA_VERSION, 2);
 
-  const table = await db.getFirstAsync(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'plants'",
+  const pragma = await db.getFirstAsync('PRAGMA foreign_keys');
+  assert.equal(pragma.foreign_keys, 1);
+
+  const tables = await db.getAllAsync(
+    "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
   );
-  assert.equal(table.name, 'plants');
+  const names = tables.map((row) => row.name);
+  assert.ok(names.includes('plants'));
+  assert.ok(names.includes('plant_activities'));
+
+  await migrate(db);
+  assert.equal(await getSchemaVersion(db), 2);
+  await db.closeAsync();
+});
+
+test('an old v1 database resets cleanly to v2', async () => {
+  const db = openNodeDatabase();
+  await db.execAsync(`
+    CREATE TABLE plants (
+      id TEXT PRIMARY KEY NOT NULL,
+      category TEXT
+    );
+  `);
+  await db.runAsync("INSERT INTO plants (id, category) VALUES ('old', 'Fruit tree')");
+  await db.execAsync('PRAGMA user_version = 1');
+
+  await migrate(db);
+  assert.equal(await getSchemaVersion(db), 2);
+  const count = await db.getFirstAsync('SELECT COUNT(*) AS n FROM plants');
+  assert.equal(count.n, 0);
+  const activities = await db.getFirstAsync(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'plant_activities'",
+  );
+  assert.equal(activities.name, 'plant_activities');
   await db.closeAsync();
 });
 
@@ -91,17 +148,18 @@ test('CHECK constraints reject bad data on real SQLite', async () => {
   const db = await freshDatabase();
 
   const badRows = [
-    [{ latitude: 91 }, 'latitude'],
-    [{ longitude: -181 }, 'longitude'],
-    [{ accuracy_m: -1 }, 'accuracy_m'],
-    [{ location_source: 'other' }, 'location_source'],
+    [{ latitude: 91 }],
+    [{ longitude: -181 }],
+    [{ accuracy_m: -1 }],
+    [{ location_source: 'other' }],
     [{ location_source: 'manual', accuracy_m: 5 }],
     [{ planted_date: '2026-02-30' }],
     [{ planted_date: '24/12/2026' }],
     [{ planted_date: '' }],
-    [{ category: ' ', species_common: '\t', variety: '\n' }],
+    [{ category: ' ' }],
     [{ id: '  ' }],
     [{ created_at: ' ' }],
+    [{ category: 'Fruit tree' }],
   ];
 
   for (const [overrides] of badRows) {
@@ -148,6 +206,7 @@ test('repository creates, reads, updates and deletes a plant', async () => {
   assert.equal(created.id, 'plant-1');
   assert.equal(created.created_at, '2026-12-24T00:00:01.000Z');
   assert.equal(created.updated_at, created.created_at);
+  assert.deepEqual(created.activities.harvest, []);
 
   const all = await repository.getAllPlants();
   assert.equal(all.length, 1);
@@ -208,6 +267,52 @@ test('clearing optional fields writes SQL NULL', async () => {
   await db.closeAsync();
 });
 
+test('activities save, reload, update and clear with the plant', async () => {
+  const db = await freshDatabase();
+  const repository = makeRepository(db);
+  const created = await repository.createPlant({
+    ...sample,
+    activities: {
+      harvest: [10, 9, 10],
+      feed: [2, 3],
+      prune: [],
+    },
+  });
+
+  assert.deepEqual(created.activities.harvest, [9, 10]);
+  assert.deepEqual(created.activities.feed, [2, 3]);
+
+  const loaded = await repository.getPlantById(created.id);
+  assert.deepEqual(loaded.activities, created.activities);
+
+  const updated = await repository.updatePlant(created.id, {
+    ...sample,
+    activities: { harvest: [], feed: [4] },
+  });
+  assert.deepEqual(updated.activities.harvest, []);
+  assert.deepEqual(updated.activities.feed, [4]);
+
+  const afterEdit = await repository.getPlantById(created.id);
+  assert.deepEqual(afterEdit.activities.feed, [4]);
+  assert.deepEqual(afterEdit.activities.harvest, []);
+
+  const stillThere = await repository.updatePlantLocation(created.id, {
+    latitude: -39.64,
+    longitude: 176.84,
+    location_source: 'manual',
+    accuracy_m: null,
+  });
+  assert.deepEqual(stillThere.activities.feed, [4]);
+
+  const preserved = await repository.updatePlant(created.id, {
+    ...sample,
+    variety: 'New variety',
+  });
+  assert.deepEqual(preserved.activities.feed, [4]);
+
+  await db.closeAsync();
+});
+
 test('location update keeps the plant fields and changes its position', async () => {
   const db = await freshDatabase();
   const repository = makeRepository(db);
@@ -260,9 +365,135 @@ test('repository rejects invalid input before it reaches SQL', async () => {
     () => repository.createPlant({ ...sample, planted_date: '2026-02-30' }),
     /calendar date/i,
   );
+  await assert.rejects(
+    () => repository.createPlant({ ...sample, category: 'Nut', species_common: 'Apple' }),
+    /belongs under Fruit/i,
+  );
 
   const count = await db.getFirstAsync('SELECT COUNT(*) AS n FROM plants');
   assert.equal(count.n, 0);
+  await db.closeAsync();
+});
+
+test('activity rows reject orphans, duplicates and bad months', async () => {
+  const db = await freshDatabase();
+  const repository = makeRepository(db);
+  const created = await repository.createPlant(sample);
+
+  await assert.rejects(
+    () =>
+      db.runAsync(
+        "INSERT INTO plant_activities (plant_id, activity_type, month) VALUES ('missing', 'harvest', 3)",
+      ),
+    /FOREIGN KEY/i,
+  );
+
+  await db.runAsync(
+    "INSERT INTO plant_activities (plant_id, activity_type, month) VALUES (?, 'harvest', 3)",
+    [created.id],
+  );
+  await assert.rejects(
+    () =>
+      db.runAsync(
+        "INSERT INTO plant_activities (plant_id, activity_type, month) VALUES (?, 'harvest', 3)",
+        [created.id],
+      ),
+    /UNIQUE/i,
+  );
+
+  for (const [type, month] of [
+    ['water', 3],
+    ['harvest', 0],
+    ['harvest', 13],
+    ['harvest', 3.5],
+  ]) {
+    await assert.rejects(
+      () =>
+        db.runAsync(
+          'INSERT INTO plant_activities (plant_id, activity_type, month) VALUES (?, ?, ?)',
+          [created.id, type, month],
+        ),
+      undefined,
+      `${type} ${month}`,
+    );
+  }
+
+  await db.closeAsync();
+});
+
+test('deleting a plant cascades to its activities', async () => {
+  const db = await freshDatabase();
+  const repository = makeRepository(db);
+  const created = await repository.createPlant({
+    ...sample,
+    activities: { harvest: [9], prune: [6] },
+  });
+
+  let count = await db.getFirstAsync(
+    'SELECT COUNT(*) AS n FROM plant_activities WHERE plant_id = ?',
+    [created.id],
+  );
+  assert.equal(count.n, 2);
+
+  assert.equal(await repository.deletePlant(created.id), true);
+  count = await db.getFirstAsync('SELECT COUNT(*) AS n FROM plant_activities');
+  assert.equal(count.n, 0);
+  await db.closeAsync();
+});
+
+test('replaceAllPlants swaps every record and activity in one transaction', async () => {
+  const db = await freshDatabase();
+  const repository = makeRepository(db);
+  await repository.createPlant(sample);
+
+  const first = fullRecord({ id: 'replace-1' });
+  const second = fullRecord({
+    id: 'replace-2',
+    category: 'Vines',
+    species_common: 'Grape',
+    variety: 'Māori grape',
+    latitude: -41.29,
+    longitude: 174.78,
+    activities: {
+      flowering: [11],
+      spray: [],
+      fruit_thinning: [],
+      feed: [],
+      harvest: [],
+      prune: [7],
+    },
+  });
+
+  await repository.replaceAllPlants([first, second]);
+  const all = await repository.getAllPlants();
+  assert.equal(all.length, 2);
+  const loadedFirst = await repository.getPlantById('replace-1');
+  assert.equal(loadedFirst.species_common, 'Blackcurrant');
+  assert.deepEqual(loadedFirst.activities.harvest, [12]);
+  const loadedSecond = await repository.getPlantById('replace-2');
+  assert.equal(loadedSecond.variety, 'Māori grape');
+  assert.deepEqual(loadedSecond.activities.prune, [7]);
+  await db.closeAsync();
+});
+
+test('replaceAllPlants rolls back and keeps original records on failure', async () => {
+  const db = await freshDatabase();
+  const repository = makeRepository(db);
+  const original = await repository.createPlant({
+    ...sample,
+    activities: { harvest: [9] },
+  });
+
+  const duplicate = fullRecord({ id: 'same-id' });
+
+  await assert.rejects(() =>
+    repository.replaceAllPlants([duplicate, { ...duplicate }]),
+  );
+
+  const all = await repository.getAllPlants();
+  assert.equal(all.length, 1);
+  assert.equal(all[0].id, original.id);
+  assert.deepEqual(all[0].activities.harvest, [9]);
   await db.closeAsync();
 });
 
@@ -289,7 +520,10 @@ test('records persist across close and reopen', async () => {
   const first = openNodeDatabase(filename);
   await migrate(first);
   const repository = makeRepository(first);
-  await repository.createPlant(sample);
+  await repository.createPlant({
+    ...sample,
+    activities: { harvest: [12] },
+  });
   await first.closeAsync();
 
   const second = openNodeDatabase(filename);
@@ -297,6 +531,7 @@ test('records persist across close and reopen', async () => {
   const reopened = await createPlantsRepository(second).getAllPlants();
   assert.equal(reopened.length, 1);
   assert.equal(reopened[0].species_common, 'Apple');
+  assert.deepEqual(reopened[0].activities.harvest, [12]);
   await second.closeAsync();
 
   fs.rmSync(directory, { recursive: true, force: true });

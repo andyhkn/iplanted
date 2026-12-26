@@ -62,26 +62,6 @@ export interface PlantFormModalProps {
   onSave: (values: PlantFormValues) => Promise<void>;
 }
 
-function positionText(
-  candidate: PlantCandidate | null,
-  plant: PlantRecord | null,
-): string {
-  const latitude = candidate?.latitude ?? plant?.latitude;
-  const longitude = candidate?.longitude ?? plant?.longitude;
-  const source = candidate?.location_source ?? plant?.location_source;
-  const accuracy = candidate?.accuracy_m ?? plant?.accuracy_m ?? null;
-
-  if (latitude === undefined || longitude === undefined) {
-    return 'No map position';
-  }
-
-  const sourceText =
-    source === 'gps'
-      ? `GPS${accuracy !== null ? `, about ${Math.round(accuracy)} m` : ''}`
-      : 'Manual';
-  return `${latitude.toFixed(6)}, ${longitude.toFixed(6)} - ${sourceText}`;
-}
-
 export default function PlantFormModal(props: PlantFormModalProps) {
   const { mode, candidate, plant, onClose, onSave } = props;
   const insets = useSafeAreaInsets();
@@ -115,14 +95,6 @@ export default function PlantFormModal(props: PlantFormModalProps) {
     string | null
   >(null);
 
-  const [detailsOpen, setDetailsOpen] = useState(
-    Boolean(
-      plant?.rootstock ||
-        plant?.pollination_group ||
-        plant?.pollination_type_other ||
-        plant?.notes,
-    ),
-  );
   const [picker, setPicker] = useState<
     'category' | 'species' | 'pollination' | null
   >(null);
@@ -299,72 +271,80 @@ export default function PlantFormModal(props: PlantFormModalProps) {
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
           {picker === 'category' ? (
-            <SearchablePicker
-              title="Category"
-              value={category}
-              options={ORCHARD_CATEGORIES}
-              onSelect={(value) => {
-                setCategory(value);
-                if (!isSpeciesConsistentWithCategory(value, speciesCommon)) {
-                  setSpeciesCommon(null);
-                  setSpeciesClearedNotice(
-                    speciesCommon !== null
-                      ? `Cleared ${
-                          speciesCommon.trim()
-                        } because it belongs under ${findCategoryForSpecies(
-                          speciesCommon,
-                        ) ?? 'another category'}.`
-                      : null,
-                  );
-                } else {
-                  setSpeciesClearedNotice(null);
-                }
-                setPicker(null);
-              }}
-              onClose={() => setPicker(null)}
-            />
-          ) : picker === 'pollination' ? (
-            <SearchablePicker
-              title="Pollination type"
-              value={pollinationType}
-              options={POLLINATION_TYPES}
-              onSelect={(value) => {
-                if (value === null) {
-                  setPollinationType(DEFAULT_POLLINATION_TYPE);
-                } else if (POLLINATION_TYPES.includes(value as PollinationType)) {
-                  setPollinationType(value as PollinationType);
-                }
-                setPicker(null);
-              }}
-              onClose={() => setPicker(null)}
-            />
-          ) : picker === 'species' ? (
-            <SearchablePicker
-              title="Common species"
-              value={speciesCommon}
-              options={
-                category !== null
-                  ? getSpeciesForCategory(category)
-                  : COMMON_SPECIES
-              }
-              onSelect={(value) => {
-                setSpeciesCommon(value);
-                setSpeciesClearedNotice(null);
-                if (value !== null && category === null) {
-                  const matchingCategory = findCategoryForSpecies(value);
-                  if (matchingCategory !== null) {
-                    setCategory(matchingCategory);
+            <View style={styles.padded}>
+              <SearchablePicker
+                title="Category"
+                value={category}
+                options={ORCHARD_CATEGORIES}
+                onSelect={(value) => {
+                  setCategory(value);
+                  if (!isSpeciesConsistentWithCategory(value, speciesCommon)) {
+                    setSpeciesCommon(null);
+                    setSpeciesClearedNotice(
+                      speciesCommon !== null
+                        ? `Cleared ${
+                            speciesCommon.trim()
+                          } because it belongs under ${findCategoryForSpecies(
+                            speciesCommon,
+                          ) ?? 'another category'}.`
+                        : null,
+                    );
+                  } else {
+                    setSpeciesClearedNotice(null);
                   }
+                  setPicker(null);
+                }}
+                onClose={() => setPicker(null)}
+              />
+            </View>
+          ) : picker === 'pollination' ? (
+            <View style={styles.padded}>
+              <SearchablePicker
+                title="Pollination type"
+                value={pollinationType}
+                options={POLLINATION_TYPES}
+                onSelect={(value) => {
+                  if (value === null) {
+                    setPollinationType(DEFAULT_POLLINATION_TYPE);
+                  } else if (
+                    POLLINATION_TYPES.includes(value as PollinationType)
+                  ) {
+                    setPollinationType(value as PollinationType);
+                  }
+                  setPicker(null);
+                }}
+                onClose={() => setPicker(null)}
+              />
+            </View>
+          ) : picker === 'species' ? (
+            <View style={styles.padded}>
+              <SearchablePicker
+                title="Common species"
+                value={speciesCommon}
+                options={
+                  category !== null
+                    ? getSpeciesForCategory(category)
+                    : COMMON_SPECIES
                 }
-                setPicker(null);
-              }}
-              onClose={() => setPicker(null)}
-            />
+                onSelect={(value) => {
+                  setSpeciesCommon(value);
+                  setSpeciesClearedNotice(null);
+                  if (value !== null && category === null) {
+                    const matchingCategory = findCategoryForSpecies(value);
+                    if (matchingCategory !== null) {
+                      setCategory(matchingCategory);
+                    }
+                  }
+                  setPicker(null);
+                }}
+                onClose={() => setPicker(null)}
+              />
+            </View>
           ) : dateOpen ? (
-            renderDatePanel()
+            <View style={styles.padded}>{renderDatePanel()}</View>
           ) : (
             <>
-              <View style={styles.header}>
+              <View style={[styles.header, styles.padded]}>
                 <Pressable
                   accessibilityRole="button"
                   onPress={requestClose}
@@ -382,8 +362,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={styles.form}
               >
-                <Text style={styles.positionLabel}>Map position</Text>
-                <Text style={styles.position}>{positionText(candidate, plant)}</Text>
+                <Text style={styles.sectionTitle}>Name</Text>
 
                 <Text style={styles.label}>Category</Text>
                 <Pressable
@@ -453,7 +432,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                   required.
                 </Text>
 
-                <Text style={styles.label}>Planted date</Text>
+                <Text style={styles.sectionTitle}>Planted date</Text>
                 <View style={styles.dateRow}>
                   <Text style={styles.dateValue}>
                     {plantedDate !== null ? plantedDate : 'Unknown'}
@@ -500,94 +479,6 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                   ) : null}
                 </View>
 
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setDetailsOpen((open) => !open)}
-                  style={({ pressed }) => [
-                    styles.detailsToggle,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.detailsTitle}>Optional details</Text>
-                  <Text style={styles.detailsAction}>
-                    {detailsOpen ? 'Hide' : 'Show'}
-                  </Text>
-                </Pressable>
-
-                {detailsOpen ? (
-                  <>
-                    <Text style={styles.label}>Rootstock</Text>
-                    <TextInput
-                      value={rootstock}
-                      onChangeText={setRootstock}
-                      placeholder="For example: M9"
-                      accessibilityLabel="Rootstock"
-                      autoCapitalize="words"
-                      autoCorrect={false}
-                      editable={!saving}
-                      style={styles.input}
-                    />
-
-                    <Text style={styles.label}>Pollination type</Text>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => {
-                        Keyboard.dismiss();
-                        setPicker('pollination');
-                      }}
-                      style={({ pressed }) => [
-                        styles.selectButton,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text style={styles.valueText}>{pollinationType}</Text>
-                      <Text style={styles.changeText}>Change</Text>
-                    </Pressable>
-
-                    {pollinationType === 'Other' ? (
-                      <>
-                        <Text style={styles.label}>
-                          Other pollination description
-                        </Text>
-                        <TextInput
-                          value={pollinationTypeOther}
-                          onChangeText={setPollinationTypeOther}
-                          placeholder="For example: Needs a pear nearby"
-                          accessibilityLabel="Other pollination description"
-                          autoCapitalize="sentences"
-                          autoCorrect={false}
-                          editable={!saving}
-                          style={styles.input}
-                        />
-                      </>
-                    ) : null}
-
-                    <Text style={styles.label}>Pollination group</Text>
-                    <TextInput
-                      value={pollinationGroup}
-                      onChangeText={setPollinationGroup}
-                      placeholder="For example: 1, 2, A or B"
-                      accessibilityLabel="Pollination group"
-                      autoCapitalize="characters"
-                      autoCorrect={false}
-                      editable={!saving}
-                      style={styles.input}
-                    />
-
-                    <Text style={styles.label}>Notes</Text>
-                    <TextInput
-                      value={notes}
-                      onChangeText={setNotes}
-                      placeholder="Anything you want to remember"
-                      accessibilityLabel="Notes"
-                      multiline
-                      textAlignVertical="top"
-                      editable={!saving}
-                      style={[styles.input, styles.multiline]}
-                    />
-                  </>
-                ) : null}
-
                 <Text style={styles.sectionTitle}>Seasonal activities</Text>
                 <Text style={styles.hint}>
                   Tap an activity to choose its months. Months with no selection
@@ -600,11 +491,84 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                     disabled={saving}
                   />
                 </View>
+
+                <Text style={styles.sectionTitle}>Other details</Text>
+
+                <Text style={styles.label}>Pollination type</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setPicker('pollination');
+                  }}
+                  style={({ pressed }) => [
+                    styles.selectButton,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={styles.valueText}>{pollinationType}</Text>
+                  <Text style={styles.changeText}>Change</Text>
+                </Pressable>
+
+                {pollinationType === 'Other' ? (
+                  <>
+                    <Text style={styles.label}>
+                      Other pollination description
+                    </Text>
+                    <TextInput
+                      value={pollinationTypeOther}
+                      onChangeText={setPollinationTypeOther}
+                      placeholder="For example: Needs a pear nearby"
+                      accessibilityLabel="Other pollination description"
+                      autoCapitalize="sentences"
+                      autoCorrect={false}
+                      editable={!saving}
+                      style={styles.input}
+                    />
+                  </>
+                ) : null}
+
+                <Text style={styles.label}>Pollination group</Text>
+                <TextInput
+                  value={pollinationGroup}
+                  onChangeText={setPollinationGroup}
+                  placeholder="For example: 1, 2, A or B"
+                  accessibilityLabel="Pollination group"
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  editable={!saving}
+                  style={styles.input}
+                />
+
+                <Text style={styles.label}>Rootstock</Text>
+                <TextInput
+                  value={rootstock}
+                  onChangeText={setRootstock}
+                  placeholder="For example: M9"
+                  accessibilityLabel="Rootstock"
+                  autoCapitalize="words"
+                  autoCorrect={false}
+                  editable={!saving}
+                  style={styles.input}
+                />
+
+                <Text style={styles.label}>Notes</Text>
+                <TextInput
+                  value={notes}
+                  onChangeText={setNotes}
+                  placeholder="Anything you want to remember"
+                  accessibilityLabel="Notes"
+                  multiline
+                  textAlignVertical="top"
+                  editable={!saving}
+                  style={[styles.input, styles.multiline]}
+                />
               </ScrollView>
 
               <View
                 style={[
                   styles.footer,
+                  styles.padded,
                   { paddingBottom: insets.bottom + 14 },
                 ]}
               >
@@ -643,6 +607,8 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
+  },
+  padded: {
     paddingHorizontal: 20,
   },
   panel: {
@@ -671,23 +637,14 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   form: {
+    paddingHorizontal: 20,
     paddingBottom: 16,
-  },
-  positionLabel: {
-    fontSize: 13,
-    color: '#666',
-    marginTop: 4,
-  },
-  position: {
-    fontSize: 15,
-    color: '#222',
-    marginBottom: 10,
   },
   label: {
     fontSize: 15,
     fontWeight: '600',
     color: '#222',
-    marginTop: 16,
+    marginTop: 14,
     marginBottom: 6,
   },
   hint: {
@@ -704,7 +661,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     color: '#1b2b1c',
-    marginTop: 26,
+    marginTop: 24,
   },
   activities: {
     marginTop: 10,
@@ -748,6 +705,7 @@ const styles = StyleSheet.create({
   },
   dateRow: {
     minHeight: 48,
+    marginTop: 12,
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#c4c4c4',
@@ -810,27 +768,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     textAlign: 'center',
-  },
-  detailsToggle: {
-    minHeight: 48,
-    marginTop: 20,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: '#d6d6d6',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-  },
-  detailsTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#222',
-  },
-  detailsAction: {
-    fontSize: 15,
-    color: '#1b5e20',
-    fontWeight: '600',
   },
   footer: {
     borderTopWidth: StyleSheet.hairlineWidth,

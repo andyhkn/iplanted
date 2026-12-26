@@ -93,10 +93,11 @@ export default function PlantDetailModal(props: PlantDetailModalProps) {
               style={styles.scroller}
               contentContainerStyle={styles.scroll}
             >
-              <Text style={styles.fieldLabel}>Planted date:</Text>
-              <Text style={styles.plantedDate}>
-                {plant.planted_date ?? 'Unknown'}
-              </Text>
+              <Section title="Planted on">
+                <Text style={styles.plantedDate}>
+                  {plant.planted_date ?? 'Unknown'}
+                </Text>
+              </Section>
 
               {savedActivities.length > 0 ? (
                 <Section title="Seasonal activities">
@@ -204,7 +205,7 @@ export default function PlantDetailModal(props: PlantDetailModalProps) {
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.closeText}>Close</Text>
+                <Text style={styles.closeText}>Back to map</Text>
               </Pressable>
             </View>
           </>
@@ -238,20 +239,19 @@ const styles = StyleSheet.create({
     marginTop: 18,
   },
   sectionTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#595959',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1b2b1c',
     marginBottom: 8,
   },
   field: {
     marginBottom: 12,
   },
   fieldLabel: {
-    fontSize: 13,
-    color: '#595959',
-    marginBottom: 2,
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#3d3d3d',
+    marginBottom: 4,
   },
   fieldValue: {
     fontSize: 17,

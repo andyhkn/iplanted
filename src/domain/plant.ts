@@ -1,4 +1,5 @@
 import type { ActivityType, PlantActivities } from './activities';
+import type { PollinationType } from './pollination';
 
 export type LocationSource = 'gps' | 'manual';
 
@@ -24,7 +25,9 @@ export interface PlantRecord {
   accuracy_m: number | null;
   location_source: LocationSource;
   rootstock: string | null;
-  pollination: string | null;
+  pollination_type: PollinationType | null;
+  pollination_type_other: string | null;
+  pollination_group: string | null;
   notes: string | null;
   created_at: string; // UTC ISO timestamp
   updated_at: string; // UTC ISO timestamp
@@ -42,7 +45,9 @@ export interface PlantInput {
   accuracy_m?: number | null;
   location_source: LocationSource;
   rootstock?: string | null;
-  pollination?: string | null;
+  pollination_type?: PollinationType | null;
+  pollination_type_other?: string | null;
+  pollination_group?: string | null;
   notes?: string | null;
   activities?: Partial<Record<ActivityType, readonly number[]>>;
 }
@@ -73,4 +78,24 @@ export function getDisplayLabel(plant: PlantIdentification): string {
     }
   }
   return 'Unnamed plant';
+}
+
+/**
+ * Heading for the Detail screen: species and variety together, then each one
+ * alone, then the category. Empty parts never leave a stray comma.
+ */
+export function getDetailTitle(plant: PlantIdentification): string {
+  const species = plant.species_common?.trim() ?? '';
+  const variety = plant.variety?.trim() ?? '';
+  if (species && variety) {
+    return `${species}, ${variety}`;
+  }
+  if (species) {
+    return species;
+  }
+  if (variety) {
+    return variety;
+  }
+  const category = plant.category?.trim() ?? '';
+  return category.length > 0 ? category : 'Unnamed plant';
 }

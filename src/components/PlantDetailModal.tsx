@@ -11,6 +11,10 @@ import { SymbolView } from 'expo-symbols';
 
 import { getDisplayLabel, type PlantRecord } from '../domain/plant';
 import {
+  formatPollinationType,
+  isPollinationPopulated,
+} from '../domain/pollination';
+import {
   ACTIVITY_LABELS,
   ACTIVITY_TYPES,
   formatMonthSummary,
@@ -124,8 +128,17 @@ export default function PlantDetailModal(props: PlantDetailModalProps) {
                 {plant.rootstock ? (
                   <Field label="Rootstock" value={plant.rootstock} />
                 ) : null}
-                {plant.pollination ? (
-                  <Field label="Pollination" value={plant.pollination} />
+                {isPollinationPopulated(
+                  plant.pollination_type,
+                  plant.pollination_type_other,
+                ) ? (
+                  <Field
+                    label="Pollination type"
+                    value={formatPollinationType(
+                      plant.pollination_type,
+                      plant.pollination_type_other,
+                    )}
+                  />
                 ) : null}
               </Section>
 

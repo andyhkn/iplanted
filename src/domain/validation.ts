@@ -7,6 +7,10 @@ import {
   normalizeActivities,
   type PlantActivities,
 } from './activities';
+import {
+  isPollinationType,
+  type PollinationType,
+} from './pollination';
 import { isValidLocalDate } from '../utils/dates';
 import {
   findCategoryForSpecies,
@@ -34,7 +38,9 @@ export interface NormalizedPlantInput {
   accuracy_m: number | null;
   location_source: LocationSource;
   rootstock: string | null;
-  pollination: string | null;
+  pollination_type: PollinationType | null;
+  pollination_type_other: string | null;
+  pollination_group: string | null;
   notes: string | null;
   activities: PlantActivities;
 }
@@ -116,6 +122,21 @@ function validatePlantedDate(value: string | null | undefined): string | null {
   return normalized;
 }
 
+function validatePollinationType(
+  value: PollinationType | null | undefined,
+): PollinationType | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (!isPollinationType(value)) {
+    throw new ValidationError(
+      'pollination_type',
+      'Choose a pollination type from the list.',
+    );
+  }
+  return value;
+}
+
 export function hasIdentificationField(
   category: string | null | undefined,
   speciesCommon: string | null | undefined,
@@ -173,6 +194,15 @@ export function validatePlantInput(input: PlantInput): NormalizedPlantInput {
     );
   }
 
+  const pollinationType = validatePollinationType(input.pollination_type);
+  const pollinationTypeOther = normalizeText(input.pollination_type_other);
+  if (pollinationType !== 'Other' && pollinationTypeOther !== null) {
+    throw new ValidationError(
+      'pollination_type_other',
+      'Choose Other before you add a pollination description.',
+    );
+  }
+
   return {
     category,
     species_common: speciesCommon,
@@ -183,7 +213,9 @@ export function validatePlantInput(input: PlantInput): NormalizedPlantInput {
     accuracy_m: accuracy,
     location_source: locationSource,
     rootstock: normalizeText(input.rootstock),
-    pollination: normalizeText(input.pollination),
+    pollination_type: pollinationType,
+    pollination_type_other: pollinationType === 'Other' ? pollinationTypeOther : null,
+    pollination_group: normalizeText(input.pollination_group),
     notes: normalizeText(input.notes),
     activities: normalizeActivities(input.activities),
   };

@@ -53,7 +53,9 @@ function toPlant(row: PlantRow, activities: PlantActivities): PlantRecord {
     accuracy_m: row.accuracy_m === null ? null : Number(row.accuracy_m),
     location_source: row.location_source,
     rootstock: row.rootstock,
-    pollination: row.pollination,
+    pollination_type: row.pollination_type,
+    pollination_type_other: row.pollination_type_other,
+    pollination_group: row.pollination_group,
     notes: row.notes,
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -147,8 +149,9 @@ export function createPlantsRepository(
         `INSERT INTO plants (
           id, category, species_common, variety, planted_date,
           latitude, longitude, accuracy_m, location_source,
-          rootstock, pollination, notes, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          rootstock, pollination_type, pollination_type_other,
+          pollination_group, notes, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           values.category,
@@ -160,7 +163,9 @@ export function createPlantsRepository(
           values.accuracy_m,
           values.location_source,
           values.rootstock,
-          values.pollination,
+          values.pollination_type,
+          values.pollination_type_other,
+          values.pollination_group,
           values.notes,
           timestamp,
           timestamp,
@@ -198,7 +203,8 @@ export function createPlantsRepository(
         `UPDATE plants SET
           category = ?, species_common = ?, variety = ?, planted_date = ?,
           latitude = ?, longitude = ?, accuracy_m = ?, location_source = ?,
-          rootstock = ?, pollination = ?, notes = ?, updated_at = ?
+          rootstock = ?, pollination_type = ?, pollination_type_other = ?,
+          pollination_group = ?, notes = ?, updated_at = ?
         WHERE id = ?`,
         [
           values.category,
@@ -210,7 +216,9 @@ export function createPlantsRepository(
           values.accuracy_m,
           values.location_source,
           values.rootstock,
-          values.pollination,
+          values.pollination_type,
+          values.pollination_type_other,
+          values.pollination_group,
           values.notes,
           updatedAt,
           plantId,
@@ -297,8 +305,9 @@ export function createPlantsRepository(
           `INSERT INTO plants (
             id, category, species_common, variety, planted_date,
             latitude, longitude, accuracy_m, location_source,
-            rootstock, pollination, notes, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            rootstock, pollination_type, pollination_type_other,
+            pollination_group, notes, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             plantId,
             values.category,
@@ -310,7 +319,9 @@ export function createPlantsRepository(
             values.accuracy_m,
             values.location_source,
             values.rootstock,
-            values.pollination,
+            values.pollination_type,
+            values.pollination_type_other,
+            values.pollination_group,
             values.notes,
             record.created_at,
             record.updated_at,

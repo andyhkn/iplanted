@@ -26,7 +26,9 @@ const sample = {
   accuracy_m: null,
   location_source: 'manual',
   rootstock: null,
-  pollination: null,
+  pollination_type: null,
+  pollination_type_other: null,
+  pollination_group: null,
   notes: null,
 };
 
@@ -57,7 +59,9 @@ function insertStatement(overrides = {}) {
     accuracy_m: null,
     location_source: 'manual',
     rootstock: null,
-    pollination: null,
+    pollination_type: null,
+    pollination_type_other: null,
+    pollination_group: null,
     notes: null,
     created_at: '2026-12-24T00:00:00.000Z',
     updated_at: '2026-12-24T00:00:00.000Z',
@@ -84,7 +88,9 @@ function fullRecord(overrides = {}) {
     accuracy_m: null,
     location_source: 'manual',
     rootstock: null,
-    pollination: null,
+    pollination_type: null,
+    pollination_type_other: null,
+    pollination_group: null,
     notes: null,
     created_at: '2026-12-24T00:00:00.000Z',
     updated_at: '2026-12-24T00:00:00.000Z',
@@ -100,12 +106,12 @@ function fullRecord(overrides = {}) {
   };
 }
 
-test('migration creates schema v2 with foreign keys on and is idempotent', async () => {
+test('migration creates schema v3 with foreign keys on and is idempotent', async () => {
   const db = openNodeDatabase();
   assert.equal(await getSchemaVersion(db), 0);
   await migrate(db);
   assert.equal(await getSchemaVersion(db), SCHEMA_VERSION);
-  assert.equal(SCHEMA_VERSION, 2);
+  assert.equal(SCHEMA_VERSION, 3);
 
   const pragma = await db.getFirstAsync('PRAGMA foreign_keys');
   assert.equal(pragma.foreign_keys, 1);
@@ -118,11 +124,11 @@ test('migration creates schema v2 with foreign keys on and is idempotent', async
   assert.ok(names.includes('plant_activities'));
 
   await migrate(db);
-  assert.equal(await getSchemaVersion(db), 2);
+  assert.equal(await getSchemaVersion(db), 3);
   await db.closeAsync();
 });
 
-test('an old v1 database resets cleanly to v2', async () => {
+test('an old v1 database resets cleanly to v3', async () => {
   const db = openNodeDatabase();
   await db.execAsync(`
     CREATE TABLE plants (
@@ -134,13 +140,71 @@ test('an old v1 database resets cleanly to v2', async () => {
   await db.execAsync('PRAGMA user_version = 1');
 
   await migrate(db);
-  assert.equal(await getSchemaVersion(db), 2);
+  assert.equal(await getSchemaVersion(db), 3);
   const count = await db.getFirstAsync('SELECT COUNT(*) AS n FROM plants');
   assert.equal(count.n, 0);
   const activities = await db.getFirstAsync(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'plant_activities'",
   );
   assert.equal(activities.name, 'plant_activities');
+  await db.closeAsync();
+});
+
+test('a v2 database with records resets cleanly to v3', async () => {
+  const db = openNodeDatabase();
+  await db.execAsync(`
+    CREATE TABLE plants (
+      id TEXT PRIMARY KEY NOT NULL,
+      category TEXT,
+      pollination TEXT
+    );
+    CREATE TABLE plant_activities (
+      plant_id TEXT NOT NULL,
+      activity_type TEXT NOT NULL,
+      month INTEGER NOT NULL,
+      PRIMARY KEY (plant_id, activity_type, month)
+    );
+  `);
+  await db.runAsync(
+    "INSERT INTO plants (id, category, pollination) VALUES ('old', 'Fruit', 'Granny Smith')",
+  );
+  await db.runAsync(
+    "INSERT INTO plant_activities (plant_id, activity_type, month) VALUES ('old', 'harvest', 3)",
+  );
+  await db.execAsync('PRAGMA user_version = 2');
+
+  await migrate(db);
+  assert.equal(await getSchemaVersion(db), 3);
+  const count = await db.getFirstAsync('SELECT COUNT(*) AS n FROM plants');
+  assert.equal(count.n, 0);
+  const activityCount = await db.getFirstAsync(
+    'SELECT COUNT(*) AS n FROM plant_activities',
+  );
+  assert.equal(activityCount.n, 0);
+
+  const columns = await db.getAllAsync('PRAGMA table_info(plants)');
+  const names = columns.map((row) => row.name);
+  assert.ok(names.includes('pollination_type'));
+  assert.ok(names.includes('pollination_type_other'));
+  assert.ok(names.includes('pollination_group'));
+  assert.equal(names.includes('pollination'), false);
+  await db.closeAsync();
+});
+
+test('re-running migrate at v3 keeps the saved rows', async () => {
+  const db = await freshDatabase();
+  const repository = makeRepository(db);
+  await repository.createPlant({
+    ...sample,
+    pollination_type: 'Type A',
+    activities: { harvest: [4] },
+  });
+
+  await migrate(db);
+  const all = await repository.getAllPlants();
+  assert.equal(all.length, 1);
+  assert.equal(all[0].pollination_type, 'Type A');
+  assert.deepEqual(all[0].activities.harvest, [4]);
   await db.closeAsync();
 });
 
@@ -160,6 +224,10 @@ test('CHECK constraints reject bad data on real SQLite', async () => {
     [{ id: '  ' }],
     [{ created_at: ' ' }],
     [{ category: 'Fruit tree' }],
+    [{ pollination_type: 'Sometimes' }],
+    [{ pollination_type: 'Unknown', pollination_type_other: 'Bee' }],
+    [{ pollination_type: 'Self-fertile', pollination_type_other: 'Bee' }],
+    [{ pollination_type: null, pollination_type_other: 'Bee' }],
   ];
 
   for (const [overrides] of badRows) {
@@ -241,7 +309,9 @@ test('clearing optional fields writes SQL NULL', async () => {
   const created = await repository.createPlant({
     ...sample,
     rootstock: 'M9',
-    pollination: 'Granny Smith',
+    pollination_type: 'Other',
+    pollination_type_other: 'Granny Smith',
+    pollination_group: 'B',
     notes: 'South row',
     planted_date: '2026-09-01',
   });
@@ -249,18 +319,24 @@ test('clearing optional fields writes SQL NULL', async () => {
   await repository.updatePlant(created.id, {
     ...sample,
     rootstock: null,
-    pollination: null,
+    pollination_type: null,
+    pollination_type_other: null,
+    pollination_group: null,
     notes: null,
     planted_date: null,
   });
 
   const row = await db.getFirstAsync(
-    'SELECT rootstock, pollination, notes, planted_date FROM plants WHERE id = ?',
+    `SELECT rootstock, pollination_type, pollination_type_other,
+       pollination_group, notes, planted_date
+     FROM plants WHERE id = ?`,
     [created.id],
   );
   assert.deepEqual({ ...row }, {
     rootstock: null,
-    pollination: null,
+    pollination_type: null,
+    pollination_type_other: null,
+    pollination_group: null,
     notes: null,
     planted_date: null,
   });

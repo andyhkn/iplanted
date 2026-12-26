@@ -1,7 +1,7 @@
 import type { ActivityType } from '../domain/activities';
 import type { PlantRecord } from '../domain/plant';
 
-/** Plant columns, in the fixed order of the CSV v2 format. */
+/** Plant columns, in the fixed order of the CSV v3 format. */
 export const PLANT_COLUMNS = [
   'id',
   'category',
@@ -13,7 +13,9 @@ export const PLANT_COLUMNS = [
   'accuracy_m',
   'location_source',
   'rootstock',
-  'pollination',
+  'pollination_type',
+  'pollination_type_other',
+  'pollination_group',
   'notes',
   'created_at',
   'updated_at',
@@ -43,7 +45,8 @@ const TEXT_COLUMNS = new Set<string>([
   'species_common',
   'variety',
   'rootstock',
-  'pollination',
+  'pollination_type_other',
+  'pollination_group',
   'notes',
 ]);
 

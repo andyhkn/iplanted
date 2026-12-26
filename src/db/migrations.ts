@@ -1,6 +1,6 @@
 import type { AppDatabase } from './database';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 const CREATE_PLANTS_TABLE_V1 = `
 CREATE TABLE IF NOT EXISTS plants (
@@ -69,6 +69,58 @@ CREATE TABLE plants (
 );
 `;
 
+// Version 3 is the current clean baseline; once real orchard data exists in the standalone app, future migrations (v4+) must preserve user data.
+const CREATE_PLANTS_TABLE_V3 = `
+CREATE TABLE plants (
+  id TEXT PRIMARY KEY NOT NULL CHECK (length(trim(id)) > 0),
+  category TEXT CHECK (
+    category IS NULL OR category IN (
+      'Fruit', 'Nut', 'Berries', 'Vines', 'Herbs and spices', 'Other'
+    )
+  ),
+  species_common TEXT,
+  variety TEXT,
+  planted_date TEXT,
+  latitude REAL NOT NULL,
+  longitude REAL NOT NULL,
+  accuracy_m REAL,
+  location_source TEXT NOT NULL,
+  rootstock TEXT,
+  pollination_type TEXT CHECK (
+    pollination_type IS NULL OR pollination_type IN (
+      'Self-fertile',
+      'Partially self-fertile',
+      'Requires cross-pollination',
+      'Type A',
+      'Type B',
+      'Male',
+      'Female',
+      'Not applicable',
+      'Unknown',
+      'Other'
+    )
+  ),
+  pollination_type_other TEXT,
+  pollination_group TEXT,
+  notes TEXT,
+  created_at TEXT NOT NULL CHECK (length(trim(created_at)) > 0),
+  updated_at TEXT NOT NULL CHECK (length(trim(updated_at)) > 0),
+
+  CHECK (
+    NULLIF(TRIM(REPLACE(REPLACE(REPLACE(COALESCE(category, ''), char(9), ''), char(10), ''), char(13), '')), '') IS NOT NULL
+    OR NULLIF(TRIM(REPLACE(REPLACE(REPLACE(COALESCE(species_common, ''), char(9), ''), char(10), ''), char(13), '')), '') IS NOT NULL
+    OR NULLIF(TRIM(REPLACE(REPLACE(REPLACE(COALESCE(variety, ''), char(9), ''), char(10), ''), char(13), '')), '') IS NOT NULL
+  ),
+  CHECK (planted_date IS date(planted_date)),
+  CHECK (latitude BETWEEN -90 AND 90),
+  CHECK (longitude BETWEEN -180 AND 180),
+  CHECK (accuracy_m IS NULL OR accuracy_m >= 0),
+  CHECK (location_source IN ('gps', 'manual')),
+  CHECK (location_source != 'manual' OR accuracy_m IS NULL),
+  CHECK (pollination_type IS 'Other' OR pollination_type_other IS NULL)
+);
+`;
+
 const CREATE_ACTIVITIES_TABLE = `
 CREATE TABLE plant_activities (
   plant_id TEXT NOT NULL,
@@ -104,6 +156,17 @@ export const MIGRATIONS: readonly Migration[] = [
       'DROP TABLE IF EXISTS plant_activities;',
       'DROP TABLE IF EXISTS plants;',
       CREATE_PLANTS_TABLE_V2,
+      CREATE_ACTIVITIES_TABLE,
+      CREATE_ACTIVITIES_INDEX,
+    ],
+  },
+  {
+    version: 3,
+    statements: [
+      // Existing v2 Expo Go data is test data and does not need to survive.
+      'DROP TABLE IF EXISTS plant_activities;',
+      'DROP TABLE IF EXISTS plants;',
+      CREATE_PLANTS_TABLE_V3,
       CREATE_ACTIVITIES_TABLE,
       CREATE_ACTIVITIES_INDEX,
     ],

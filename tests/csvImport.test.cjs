@@ -31,7 +31,9 @@ function record(overrides = {}) {
     accuracy_m: null,
     location_source: 'manual',
     rootstock: 'M9',
-    pollination: 'Granny Smith',
+    pollination_type: 'Other',
+    pollination_type_other: 'Granny Smith',
+    pollination_group: 'B',
     notes: 'North row',
     created_at: '2026-12-24T00:00:00.000Z',
     updated_at: '2026-12-24T00:00:00.000Z',
@@ -59,7 +61,9 @@ function makeRow(overrides = {}) {
     accuracy_m: '',
     location_source: 'manual',
     rootstock: '',
-    pollination: '',
+    pollination_type: '',
+    pollination_type_other: '',
+    pollination_group: '',
     notes: '',
     created_at: '2026-12-24T00:00:00.000Z',
     updated_at: '2026-12-24T00:00:00.000Z',
@@ -117,7 +121,9 @@ test('export, parse, save and export again gives the same file', async () => {
       location_source: 'gps',
       accuracy_m: 6.5,
       rootstock: null,
-      pollination: null,
+      pollination_type: null,
+      pollination_type_other: null,
+      pollination_group: null,
       notes: '+plus note',
       planted_date: null,
     }),
@@ -167,8 +173,8 @@ test('an empty export is a valid import and stays empty', async () => {
   await db.closeAsync();
 });
 
-test('the header must be the exact 20 columns', () => {
-  const missing = CSV_COLUMNS.slice(0, 19).join(',');
+test('the header must be the exact 22 columns', () => {
+  const missing = CSV_COLUMNS.slice(0, 21).join(',');
   const result = parseCsvImport(`${missing}\r\n${makeRow()}\r\n`);
   assert.equal(result.ok, false);
   assert.equal(result.message, "This file doesn't appear to be an iPlanted CSV file.");
@@ -312,7 +318,17 @@ test('broken CSV syntax is rejected as unreadable', () => {
   );
   assert.equal(shortRow.ok, false);
   assert.equal(shortRow.message, UNREADABLE);
-  assert.match(shortRow.hints[0], /^Row 2: expected 20 values but found 2\.$/);
+  assert.match(shortRow.hints[0], /^Row 2: expected 22 values but found 2\.$/);
+
+  const oldV2 = [
+    'id,category,species_common,variety,planted_date,latitude,longitude,',
+    'accuracy_m,location_source,rootstock,pollination,notes,created_at,',
+    'updated_at,flowering_months,spray_months,fruit_thinning_months,',
+    'feed_months,harvest_months,prune_months',
+  ].join('');
+  const old = parseCsvImport(`\uFEFF${oldV2}\r\n`);
+  assert.equal(old.ok, false);
+  assert.equal(old.message, "This file doesn't appear to be an iPlanted CSV file.");
 });
 
 test('quoted fields, CRLF, LF and a trailing blank line are accepted', () => {
@@ -327,6 +343,98 @@ test('quoted fields, CRLF, LF and a trailing blank line are accepted', () => {
   assert.equal(result.ok, true);
   assert.equal(result.plants.length, 2);
   assert.equal(result.plants[0].variety, 'Gala');
+});
+
+test('pollination fields survive a full round trip', async () => {
+  const originals = [
+    record({
+      id: 'p1',
+      pollination_type: 'Other',
+      pollination_type_other: "'=Māori pollination, needs a mate",
+      pollination_group: 'B',
+    }),
+    record({
+      id: 'p2',
+      pollination_type: 'Self-fertile',
+      pollination_type_other: null,
+      pollination_group: null,
+    }),
+    record({
+      id: 'p3',
+      pollination_type: null,
+      pollination_type_other: null,
+      pollination_group: '3',
+    }),
+  ];
+
+  const csv = buildPlantsCsv(originals);
+  assert.ok(csv.includes('pollination_type,pollination_type_other,pollination_group'));
+  assert.ok(csv.includes('"\'=Māori pollination, needs a mate"'));
+
+  const parsed = parseCsvImport(csv);
+  assert.equal(parsed.ok, true, parsed.ok ? '' : parsed.message);
+  assert.equal(parsed.plants[0].pollination_type, 'Other');
+  assert.equal(parsed.plants[0].pollination_type_other, '=Māori pollination, needs a mate');
+  assert.equal(parsed.plants[0].pollination_group, 'B');
+  assert.equal(parsed.plants[1].pollination_type, 'Self-fertile');
+  assert.equal(parsed.plants[1].pollination_type_other, null);
+  assert.equal(parsed.plants[2].pollination_type, null);
+  assert.equal(parsed.plants[2].pollination_group, '3');
+
+  const { db, repository } = await openRepository();
+  await repository.replaceAllPlants(parsed.plants);
+  const loaded = await repository.getAllPlants();
+  assert.equal(buildPlantsCsv(loaded), csv);
+  await db.closeAsync();
+});
+
+test('pollination types and the Other rule are validated on import', () => {
+  const badType = parseCsvImport(
+    csvWith([makeRow({ pollination_type: 'Sometimes' })]),
+  );
+  assert.equal(badType.ok, false);
+  assert.equal(badType.message, 'Some pollination types are not on the list.');
+
+  const mismatch = parseCsvImport(
+    csvWith([
+      makeRow({
+        pollination_type: 'Unknown',
+        pollination_type_other: 'needs a mate',
+      }),
+    ]),
+  );
+  assert.equal(mismatch.ok, false);
+  assert.equal(
+    mismatch.message,
+    'Some plants have an Other pollination description without choosing Other.',
+  );
+
+  const noType = parseCsvImport(
+    csvWith([makeRow({ pollination_type_other: 'needs a mate' })]),
+  );
+  assert.equal(noType.ok, false);
+  assert.equal(
+    noType.message,
+    'Some plants have an Other pollination description without choosing Other.',
+  );
+
+  const good = parseCsvImport(
+    csvWith([
+      makeRow({
+        pollination_type: 'Other',
+        pollination_type_other: "'=needs a mate",
+        pollination_group: "'-2",
+      }),
+    ]),
+  );
+  assert.equal(good.ok, true);
+  assert.equal(good.plants[0].pollination_type, 'Other');
+  assert.equal(good.plants[0].pollination_type_other, '=needs a mate');
+  assert.equal(good.plants[0].pollination_group, '-2');
+
+  const blank = parseCsvImport(csvWith([makeRow({ pollination_type: '' })]));
+  assert.equal(blank.ok, true);
+  assert.equal(blank.plants[0].pollination_type, null);
 });
 
 test('one apostrophe is stripped from protected text on import', () => {

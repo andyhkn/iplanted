@@ -18,6 +18,11 @@ import DateTimePicker, {
 } from '@react-native-community/datetimepicker';
 
 import type { PlantCandidate, PlantRecord } from '../domain/plant';
+import {
+  DEFAULT_POLLINATION_TYPE,
+  POLLINATION_TYPES,
+  type PollinationType,
+} from '../domain/pollination';
 import { hasIdentificationField } from '../domain/validation';
 import { formatLocalDate, parseLocalDate, todayLocalDate } from '../utils/dates';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -42,7 +47,9 @@ export interface PlantFormValues {
   variety: string;
   planted_date: string | null;
   rootstock: string;
-  pollination: string;
+  pollination_type: PollinationType;
+  pollination_type_other: string;
+  pollination_group: string;
   notes: string;
   activities: PlantActivities;
 }
@@ -91,7 +98,15 @@ export default function PlantFormModal(props: PlantFormModalProps) {
     plant?.planted_date ?? null,
   );
   const [rootstock, setRootstock] = useState(plant?.rootstock ?? '');
-  const [pollination, setPollination] = useState(plant?.pollination ?? '');
+  const [pollinationType, setPollinationType] = useState<PollinationType>(
+    plant?.pollination_type ?? DEFAULT_POLLINATION_TYPE,
+  );
+  const [pollinationTypeOther, setPollinationTypeOther] = useState(
+    plant?.pollination_type_other ?? '',
+  );
+  const [pollinationGroup, setPollinationGroup] = useState(
+    plant?.pollination_group ?? '',
+  );
   const [notes, setNotes] = useState(plant?.notes ?? '');
   const [activities, setActivities] = useState<PlantActivities>(() =>
     normalizeActivities(plant?.activities),
@@ -101,9 +116,16 @@ export default function PlantFormModal(props: PlantFormModalProps) {
   >(null);
 
   const [detailsOpen, setDetailsOpen] = useState(
-    Boolean(plant?.rootstock || plant?.pollination || plant?.notes),
+    Boolean(
+      plant?.rootstock ||
+        plant?.pollination_group ||
+        plant?.pollination_type_other ||
+        plant?.notes,
+    ),
   );
-  const [picker, setPicker] = useState<'category' | 'species' | null>(null);
+  const [picker, setPicker] = useState<
+    'category' | 'species' | 'pollination' | null
+  >(null);
   const [dateOpen, setDateOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -114,7 +136,9 @@ export default function PlantFormModal(props: PlantFormModalProps) {
     variety: plant?.variety ?? '',
     planted_date: plant?.planted_date ?? null,
     rootstock: plant?.rootstock ?? '',
-    pollination: plant?.pollination ?? '',
+    pollination_type: plant?.pollination_type ?? DEFAULT_POLLINATION_TYPE,
+    pollination_type_other: plant?.pollination_type_other ?? '',
+    pollination_group: plant?.pollination_group ?? '',
     notes: plant?.notes ?? '',
     activities: normalizeActivities(plant?.activities),
   }).current;
@@ -125,7 +149,9 @@ export default function PlantFormModal(props: PlantFormModalProps) {
     variety !== initial.variety ||
     plantedDate !== initial.planted_date ||
     rootstock !== initial.rootstock ||
-    pollination !== initial.pollination ||
+    pollinationType !== initial.pollination_type ||
+    pollinationTypeOther.trim() !== initial.pollination_type_other.trim() ||
+    pollinationGroup.trim() !== initial.pollination_group.trim() ||
     notes !== initial.notes ||
     !activitiesEqual(activities, initial.activities);
 
@@ -171,7 +197,10 @@ export default function PlantFormModal(props: PlantFormModalProps) {
         variety: variety.trim(),
         planted_date: plantedDate,
         rootstock,
-        pollination,
+        pollination_type: pollinationType,
+        pollination_type_other:
+          pollinationType === 'Other' ? pollinationTypeOther : '',
+        pollination_group: pollinationGroup,
         notes,
         activities,
       });
@@ -289,6 +318,21 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                   );
                 } else {
                   setSpeciesClearedNotice(null);
+                }
+                setPicker(null);
+              }}
+              onClose={() => setPicker(null)}
+            />
+          ) : picker === 'pollination' ? (
+            <SearchablePicker
+              title="Pollination type"
+              value={pollinationType}
+              options={POLLINATION_TYPES}
+              onSelect={(value) => {
+                if (value === null) {
+                  setPollinationType(DEFAULT_POLLINATION_TYPE);
+                } else if (POLLINATION_TYPES.includes(value as PollinationType)) {
+                  setPollinationType(value as PollinationType);
                 }
                 setPicker(null);
               }}
@@ -484,13 +528,47 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                       style={styles.input}
                     />
 
-                    <Text style={styles.label}>Pollination</Text>
+                    <Text style={styles.label}>Pollination type</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        Keyboard.dismiss();
+                        setPicker('pollination');
+                      }}
+                      style={({ pressed }) => [
+                        styles.selectButton,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={styles.valueText}>{pollinationType}</Text>
+                      <Text style={styles.changeText}>Change</Text>
+                    </Pressable>
+
+                    {pollinationType === 'Other' ? (
+                      <>
+                        <Text style={styles.label}>
+                          Other pollination description
+                        </Text>
+                        <TextInput
+                          value={pollinationTypeOther}
+                          onChangeText={setPollinationTypeOther}
+                          placeholder="For example: Needs a pear nearby"
+                          accessibilityLabel="Other pollination description"
+                          autoCapitalize="sentences"
+                          autoCorrect={false}
+                          editable={!saving}
+                          style={styles.input}
+                        />
+                      </>
+                    ) : null}
+
+                    <Text style={styles.label}>Pollination group</Text>
                     <TextInput
-                      value={pollination}
-                      onChangeText={setPollination}
-                      placeholder="For example: Granny Smith"
-                      accessibilityLabel="Pollination"
-                      autoCapitalize="words"
+                      value={pollinationGroup}
+                      onChangeText={setPollinationGroup}
+                      placeholder="For example: 1, 2, A or B"
+                      accessibilityLabel="Pollination group"
+                      autoCapitalize="characters"
                       autoCorrect={false}
                       editable={!saving}
                       style={styles.input}

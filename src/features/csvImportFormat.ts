@@ -1,6 +1,10 @@
 import type { PlantActivities } from '../domain/activities';
 import type { PlantRecord } from '../domain/plant';
 import {
+  isPollinationType,
+  type PollinationType,
+} from '../domain/pollination';
+import {
   findCategoryForSpecies,
   isSpeciesConsistentWithCategory,
   isValidCategory,
@@ -42,6 +46,9 @@ const MESSAGES = {
   accuracy: 'Some GPS accuracy values are not valid.',
   timestamp: 'Some saved dates are missing or not valid times.',
   months: "Some activity months aren't valid.",
+  pollinationType: 'Some pollination types are not on the list.',
+  pollinationOther:
+    'Some plants have an Other pollination description without choosing Other.',
 } as const;
 
 function fail(message: string, hints: string[] = []): CsvImportFailure {
@@ -211,7 +218,7 @@ function columnIndex(column: string): number {
 }
 
 /**
- * Read and fully validate an iPlanted CSV v2 file. Nothing is written to the
+ * Read and fully validate an iPlanted CSV v3 file. Nothing is written to the
  * database here. Every row must pass before any plant is returned.
  */
 export function parseCsvImport(text: string): CsvImportResult {
@@ -275,7 +282,9 @@ export function parseCsvImport(text: string): CsvImportResult {
     accuracy: columnIndex('accuracy_m'),
     source: columnIndex('location_source'),
     rootstock: columnIndex('rootstock'),
-    pollination: columnIndex('pollination'),
+    pollinationType: columnIndex('pollination_type'),
+    pollinationTypeOther: columnIndex('pollination_type_other'),
+    pollinationGroup: columnIndex('pollination_group'),
     notes: columnIndex('notes'),
     createdAt: columnIndex('created_at'),
     updatedAt: columnIndex('updated_at'),
@@ -395,6 +404,30 @@ export function parseCsvImport(text: string): CsvImportResult {
 
     const createdAt = cells[indexOf.createdAt].trim();
     const updatedAt = cells[indexOf.updatedAt].trim();
+    let pollinationType: PollinationType | null = null;
+    const pollinationTypeRaw = cells[indexOf.pollinationType].trim();
+    if (pollinationTypeRaw !== '') {
+      if (isPollinationType(pollinationTypeRaw)) {
+        pollinationType = pollinationTypeRaw;
+      } else {
+        addMessage(collector, MESSAGES.pollinationType);
+        addRowHint(
+          collector,
+          rowNumber,
+          `"${pollinationTypeRaw}" is not a pollination type.`,
+        );
+      }
+    }
+    const pollinationTypeOther = readText(cells[indexOf.pollinationTypeOther]);
+    if (pollinationType !== 'Other' && pollinationTypeOther !== null) {
+      addMessage(collector, MESSAGES.pollinationOther);
+      addRowHint(
+        collector,
+        rowNumber,
+        'choose Other or remove the pollination description.',
+      );
+    }
+    const pollinationGroup = readText(cells[indexOf.pollinationGroup]);
     if (
       !ISO_PATTERN.test(createdAt) ||
       Number.isNaN(Date.parse(createdAt)) ||
@@ -443,7 +476,10 @@ export function parseCsvImport(text: string): CsvImportResult {
       accuracy_m: accuracy,
       location_source: source as 'gps' | 'manual',
       rootstock: readText(cells[indexOf.rootstock]),
-      pollination: readText(cells[indexOf.pollination]),
+      pollination_type: pollinationType,
+      pollination_type_other:
+        pollinationType === 'Other' ? pollinationTypeOther : null,
+      pollination_group: pollinationGroup,
       notes: readText(cells[indexOf.notes]),
       created_at: createdAt,
       updated_at: updatedAt,

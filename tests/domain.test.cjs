@@ -2,8 +2,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
+  getDetailTitle,
   getDisplayLabel,
 } = require('../.test-build/src/domain/plant.js');
+const {
+  POLLINATION_TYPES,
+  formatPollinationType,
+  isPollinationPopulated,
+  isPollinationType,
+} = require('../.test-build/src/domain/pollination.js');
 const {
   hasIdentificationField,
   normalizeText,
@@ -87,7 +94,9 @@ test('trims identification text and turns blank optional values into null', () =
     variety: ' Braeburn ',
     planted_date: null,
     rootstock: '  ',
-    pollination: null,
+    pollination_type: null,
+    pollination_type_other: null,
+    pollination_group: '  ',
     notes: '  ',
   });
 
@@ -96,7 +105,9 @@ test('trims identification text and turns blank optional values into null', () =
   assert.equal(value.variety, 'Braeburn');
   assert.equal(value.planted_date, null);
   assert.equal(value.rootstock, null);
-  assert.equal(value.pollination, null);
+  assert.equal(value.pollination_type, null);
+  assert.equal(value.pollination_type_other, null);
+  assert.equal(value.pollination_group, null);
   assert.equal(value.notes, null);
 });
 
@@ -210,6 +221,140 @@ test('display label follows variety, species, category, unnamed', () => {
   assert.equal(
     getDisplayLabel({ category: ' ', species_common: null, variety: null }),
     'Unnamed plant',
+  );
+});
+
+test('detail title joins species and variety without a stray comma', () => {
+  assert.equal(
+    getDetailTitle({
+      category: 'Fruit',
+      species_common: 'Apple',
+      variety: 'Braeburn',
+    }),
+    'Apple, Braeburn',
+  );
+  assert.equal(
+    getDetailTitle({ category: 'Fruit', species_common: 'Apple', variety: null }),
+    'Apple',
+  );
+  assert.equal(
+    getDetailTitle({ category: 'Fruit', species_common: null, variety: 'Gala' }),
+    'Gala',
+  );
+  assert.equal(
+    getDetailTitle({ category: 'Other', species_common: null, variety: null }),
+    'Other',
+  );
+  assert.equal(
+    getDetailTitle({ category: null, species_common: null, variety: null }),
+    'Unnamed plant',
+  );
+  assert.equal(
+    getDetailTitle({
+      category: '  ',
+      species_common: ' Apple ',
+      variety: '  Braeburn  ',
+    }),
+    'Apple, Braeburn',
+  );
+  assert.equal(
+    getDetailTitle({ category: 'Fruit', species_common: ' ', variety: ' ' }),
+    'Fruit',
+  );
+});
+
+test('pollination types are the 10 approved labels in order', () => {
+  assert.deepEqual([...POLLINATION_TYPES], [
+    'Self-fertile',
+    'Partially self-fertile',
+    'Requires cross-pollination',
+    'Type A',
+    'Type B',
+    'Male',
+    'Female',
+    'Not applicable',
+    'Unknown',
+    'Other',
+  ]);
+  for (const type of POLLINATION_TYPES) {
+    assert.equal(isPollinationType(type), true, type);
+  }
+  assert.equal(isPollinationType('self-fertile'), false);
+  assert.equal(isPollinationType(''), false);
+  assert.equal(isPollinationType(null), false);
+
+  assert.equal(isPollinationPopulated('Self-fertile', null), true);
+  assert.equal(isPollinationPopulated('Other', null), true);
+  assert.equal(isPollinationPopulated('Unknown', null), false);
+  assert.equal(isPollinationPopulated(null, null), false);
+
+  assert.equal(formatPollinationType('Other', 'Bee friendly'), 'Other — Bee friendly');
+  assert.equal(formatPollinationType('Other', '  '), 'Other');
+  assert.equal(formatPollinationType('Type A', 'ignored'), 'Type A');
+  assert.equal(formatPollinationType(null, null), 'Unknown');
+});
+
+test('pollination validation accepts every type and clears unused text', () => {
+  for (const type of POLLINATION_TYPES) {
+    const value = validatePlantInput({
+      ...base,
+      species_common: 'Apple',
+      pollination_type: type,
+    });
+    assert.equal(value.pollination_type, type);
+    assert.equal(value.pollination_type_other, null);
+    assert.equal(value.pollination_group, null);
+  }
+
+  const other = validatePlantInput({
+    ...base,
+    species_common: 'Apple',
+    pollination_type: 'Other',
+    pollination_type_other: '  Bee friendly  ',
+    pollination_group: '  A  ',
+  });
+  assert.equal(other.pollination_type, 'Other');
+  assert.equal(other.pollination_type_other, 'Bee friendly');
+  assert.equal(other.pollination_group, 'A');
+
+  const otherWithoutDescription = validatePlantInput({
+    ...base,
+    species_common: 'Apple',
+    pollination_type: 'Other',
+    pollination_type_other: '   ',
+  });
+  assert.equal(otherWithoutDescription.pollination_type_other, null);
+
+  const unknown = validatePlantInput({
+    ...base,
+    species_common: 'Apple',
+    pollination_type: 'Unknown',
+  });
+  assert.equal(unknown.pollination_type, 'Unknown');
+});
+
+test('pollination validation rejects bad input', () => {
+  expectInvalid(
+    { ...base, species_common: 'Apple', pollination_type: 'Sometimes' },
+    'pollination_type',
+  );
+  expectInvalid(
+    {
+      ...base,
+      species_common: 'Apple',
+      pollination_type: 'Self-fertile',
+      pollination_type_other: 'needs a partner',
+    },
+    'pollination_type_other',
+  );
+  expectInvalid(
+    {
+      ...base,
+      species_common: 'Apple',
+      pollination_type: null,
+      pollination_type_other: 'needs a partner',
+    },
+    'pollination_type_other',
   );
 });
 

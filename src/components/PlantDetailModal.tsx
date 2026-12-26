@@ -1,9 +1,4 @@
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
 
@@ -11,17 +6,20 @@ import { getDetailTitle, type PlantRecord } from '../domain/plant';
 import {
   ACTIVITY_LABELS,
   ACTIVITY_TYPES,
+  MONTH_SHORT_LABELS,
   formatMonthSummary,
 } from '../domain/activities';
 import {
   formatPollinationType,
   isPollinationPopulated,
 } from '../domain/pollination';
+import { formatDisplayDate } from '../utils/dates';
 import { useTheme } from '../theme/ThemeProvider';
-import { useTextScale } from '../theme/useTextScale';
-import { spacing, tabularNums, typography } from '../theme/tokens';
+import { radii, spacing, tabularNums, typography } from '../theme/tokens';
 import { ACTIVITY_SYMBOLS } from './activitySymbols';
-import Button from './ui/Button';
+import Card from './ui/Card';
+import ListRow from './ui/ListRow';
+import ModalHeader from './ui/ModalHeader';
 import ModalScreen from './ui/ModalScreen';
 import SectionHeader from './ui/SectionHeader';
 
@@ -33,271 +31,362 @@ export interface PlantDetailModalProps {
   onDelete: (plant: PlantRecord) => void;
 }
 
+/** Harvest and spray read as earthy work, the rest as green growth. */
+function isEarthActivity(type: string): boolean {
+  return type === 'spray' || type === 'harvest';
+}
+
+/**
+ * Plant detail: a native top bar, a hero header, and three inset-grouped
+ * cards. Every action sits inside the ScrollView, so large Dynamic Type
+ * never squeezes the content.
+ */
 export default function PlantDetailModal(props: PlantDetailModalProps) {
   const { plant, onClose, onEdit, onAdjustLocation, onDelete } = props;
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const { isAccessibilityText } = useTextScale();
 
-  const savedActivities =
-    plant === null
-      ? []
-      : ACTIVITY_TYPES.filter((type) => plant.activities[type].length > 0);
+  if (plant === null) {
+    return (
+      <ModalScreen onRequestClose={onClose} topSpacing={spacing[8]}>
+        <ModalHeader title="" onBack={onClose} backLabel="Map" />
+      </ModalScreen>
+    );
+  }
 
-  const showPollination =
-    plant !== null &&
-    isPollinationPopulated(plant.pollination_type, plant.pollination_type_other);
-  const showGroup = Boolean(plant?.pollination_group?.trim());
-  const showRootstock = Boolean(plant?.rootstock?.trim());
-  const showNotes = Boolean(plant?.notes?.trim());
-  const showOtherDetails =
-    showPollination || showGroup || showRootstock || showNotes;
+  const title = getDetailTitle(plant);
+  const category = plant.category?.trim() ?? '';
+  const showCategory =
+    category.length > 0 && category.toLowerCase() !== title.toLowerCase();
+  const plantedDateLabel =
+    plant.planted_date !== null
+      ? `Planted ${formatDisplayDate(plant.planted_date)}`
+      : 'Planted date unknown';
+
+  const savedActivities = ACTIVITY_TYPES.filter(
+    (type) => plant.activities[type].length > 0,
+  );
+
+  const showPollination = isPollinationPopulated(
+    plant.pollination_type,
+    plant.pollination_type_other,
+  );
+  const showGroup = Boolean(plant.pollination_group?.trim());
+  const showRootstock = Boolean(plant.rootstock?.trim());
+  const showNotes = Boolean(plant.notes?.trim());
+  const otherDetailCount = [
+    showPollination,
+    showGroup,
+    showRootstock,
+    showNotes,
+  ].filter(Boolean).length;
+
+  let detailIndex = 0;
 
   function renderField(label: string, value: string) {
+    detailIndex += 1;
+    const isLast = detailIndex === otherDetailCount;
     return (
       <View
         key={label}
-        style={styles.field}
         accessible
         accessibilityLabel={`${label}: ${value}`}
+        style={[
+          styles.detailRow,
+          !isLast && {
+            borderBottomWidth: StyleSheet.hairlineWidth,
+            borderBottomColor: colors.borderHairline,
+          },
+        ]}
       >
-        <Text style={[styles.fieldLabel, { color: colors.textSecondary }]}>
+        <Text style={[styles.detailLabel, { color: colors.textSecondary }]}>
           {label}
         </Text>
-        <Text style={[styles.fieldValue, { color: colors.textPrimary }]}>
+        <Text style={[styles.detailValue, { color: colors.textPrimary }]}>
           {value}
         </Text>
       </View>
     );
   }
 
-  function renderActions() {
-    if (plant === null) {
-      return null;
-    }
-    return (
-      <View
-        style={
-          isAccessibilityText ? styles.actionsInline : styles.actionsPinned
-        }
-      >
-        <Button
-          label="Edit"
-          variant="primary"
-          onPress={() => onEdit(plant.id)}
-        />
-        <Button
-          label="Adjust Location"
-          variant="secondary"
-          onPress={() => onAdjustLocation(plant.id)}
-        />
-        <Button
-          label="Delete"
-          variant="destructive"
-          onPress={() => onDelete(plant)}
-        />
-        <Button label="Back to map" variant="neutral" onPress={onClose} />
-      </View>
-    );
-  }
-
   return (
-    <ModalScreen onRequestClose={onClose} topSpacing={spacing[16]}>
-      {plant !== null ? (
-        <>
+    <ModalScreen onRequestClose={onClose} topSpacing={spacing[8]}>
+      <ModalHeader
+        title=""
+        onBack={onClose}
+        backLabel="Map"
+        rightLabel="Edit"
+        onRight={() => onEdit(plant.id)}
+      />
+
+      <ScrollView
+        style={styles.scroller}
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingBottom: insets.bottom + spacing[32] },
+        ]}
+      >
+        <View style={styles.hero}>
           <Text
             accessibilityRole="header"
-            style={[styles.heading, { color: colors.textHeading }]}
+            style={[styles.title, { color: colors.textHeading }]}
           >
-            {getDetailTitle(plant)}
+            {title}
           </Text>
-
-          <ScrollView
-            style={styles.scroller}
-            contentContainerStyle={[
-              styles.scroll,
-              !isAccessibilityText && {
-                paddingBottom: insets.bottom + spacing[14],
+          {showCategory ? (
+            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+              {plant.category}
+            </Text>
+          ) : null}
+          <View
+            style={[
+              styles.metaPill,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.borderHairline,
               },
             ]}
           >
-            <View style={styles.section}>
-              <SectionHeader
-                title="Planted on"
-                size="small"
-                style={styles.sectionTitle}
-              />
-              <Text
-                style={[
-                  styles.plantedDate,
-                  { color: colors.textPrimary },
-                  tabularNums,
-                ]}
-              >
-                {plant.planted_date ?? 'Unknown'}
-              </Text>
-            </View>
-
-            {savedActivities.length > 0 ? (
-              <View style={styles.section}>
-                <SectionHeader
-                  title="Seasonal activities"
-                  size="small"
-                  style={styles.sectionTitle}
-                />
-                {savedActivities.map((type) => {
-                  const months = formatMonthSummary(plant.activities[type]);
-                  return (
-                    <View
-                      key={type}
-                      style={styles.activityRow}
-                      accessible
-                      accessibilityLabel={`${ACTIVITY_LABELS[type]}: ${months}`}
-                    >
-                      <SymbolView
-                        name={ACTIVITY_SYMBOLS[type]}
-                        size={18}
-                        tintColor={colors.primary}
-                        style={styles.activityIcon}
-                        accessibilityElementsHidden
-                        importantForAccessibility="no"
-                      />
-                      <View style={styles.activityColumn}>
-                        <Text
-                          style={[
-                            styles.activityLabel,
-                            { color: colors.textPrimary },
-                          ]}
-                        >
-                          {ACTIVITY_LABELS[type]}
-                        </Text>
-                        <Text
-                          style={[
-                            styles.activityMonths,
-                            { color: colors.primary },
-                          ]}
-                        >
-                          {months}
-                        </Text>
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            ) : null}
-
-            {showOtherDetails ? (
-              <View style={styles.section}>
-                <SectionHeader
-                  title="Other details"
-                  size="small"
-                  style={styles.sectionTitle}
-                />
-                {showPollination
-                  ? renderField(
-                      'Pollination type',
-                      formatPollinationType(
-                        plant.pollination_type,
-                        plant.pollination_type_other,
-                      ),
-                    )
-                  : null}
-                {showGroup
-                  ? renderField(
-                      'Pollination group',
-                      plant.pollination_group ?? '',
-                    )
-                  : null}
-                {showRootstock
-                  ? renderField('Rootstock', plant.rootstock ?? '')
-                  : null}
-                {showNotes ? renderField('Notes', plant.notes ?? '') : null}
-              </View>
-            ) : null}
-
-            {/* At accessibility text sizes the buttons scroll with the details
-                so they cannot use up the whole screen. */}
-            {isAccessibilityText ? renderActions() : null}
-          </ScrollView>
-
-          {!isAccessibilityText ? (
-            <View
-              style={[styles.actions, { paddingBottom: insets.bottom + spacing[14] }]}
+            <SymbolView
+              name="calendar"
+              size={13}
+              tintColor={colors.textMuted}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
+            <Text
+              style={[
+                styles.metaPillText,
+                { color: colors.textSecondary },
+                tabularNums,
+              ]}
             >
-              {renderActions()}
-            </View>
-          ) : null}
-        </>
-      ) : null}
+              {plantedDateLabel}
+            </Text>
+          </View>
+        </View>
+
+        {savedActivities.length > 0 ? (
+          <View style={styles.section}>
+            <SectionHeader title="Seasonal activities" />
+            <Card>
+              {savedActivities.map((type, index) => (
+                <View
+                  key={type}
+                  accessible
+                  accessibilityLabel={`${ACTIVITY_LABELS[type]}: ${formatMonthSummary(
+                    plant.activities[type],
+                  )}`}
+                  style={[
+                    styles.activityRow,
+                    index < savedActivities.length - 1 && {
+                      borderBottomWidth: StyleSheet.hairlineWidth,
+                      borderBottomColor: colors.borderHairline,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.iconWell,
+                      {
+                        backgroundColor: isEarthActivity(type)
+                          ? colors.earthTint
+                          : colors.primaryTint,
+                      },
+                    ]}
+                  >
+                    <SymbolView
+                      name={ACTIVITY_SYMBOLS[type]}
+                      size={16}
+                      tintColor={
+                        isEarthActivity(type) ? colors.earth : colors.primary
+                      }
+                      accessibilityElementsHidden
+                      importantForAccessibility="no"
+                    />
+                  </View>
+                  <View style={styles.activityColumn}>
+                    <Text
+                      style={[
+                        styles.activityLabel,
+                        { color: colors.textPrimary },
+                      ]}
+                    >
+                      {ACTIVITY_LABELS[type]}
+                    </Text>
+                    <View style={styles.monthRow}>
+                      {plant.activities[type].map((month) => (
+                        <View
+                          key={month}
+                          style={[
+                            styles.monthPill,
+                            { backgroundColor: colors.primaryTint },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.monthPillText,
+                              { color: colors.primary },
+                              tabularNums,
+                            ]}
+                          >
+                            {MONTH_SHORT_LABELS[month - 1]}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                </View>
+              ))}
+            </Card>
+          </View>
+        ) : null}
+
+        {otherDetailCount > 0 ? (
+          <View style={styles.section}>
+            <SectionHeader title="Other details" />
+            <Card>
+              {showPollination
+                ? renderField(
+                    'Pollination',
+                    formatPollinationType(
+                      plant.pollination_type,
+                      plant.pollination_type_other,
+                    ),
+                  )
+                : null}
+              {showGroup
+                ? renderField('Pollination group', plant.pollination_group ?? '')
+                : null}
+              {showRootstock
+                ? renderField('Rootstock', plant.rootstock ?? '')
+                : null}
+              {showNotes ? renderField('Notes', plant.notes ?? '') : null}
+            </Card>
+          </View>
+        ) : null}
+
+        <View style={styles.section}>
+          <SectionHeader title="Actions" />
+          <Card>
+            <ListRow
+              accessibilityLabel="Adjust location"
+              onPress={() => onAdjustLocation(plant.id)}
+            >
+              <Text style={[styles.actionLabel, { color: colors.primary }]}>
+                Adjust location
+              </Text>
+              <SymbolView
+                name="chevron.right"
+                size={14}
+                weight="semibold"
+                tintColor={colors.primary}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
+            </ListRow>
+            <ListRow
+              last
+              accessibilityLabel="Delete plant"
+              onPress={() => onDelete(plant)}
+            >
+              <Text
+                style={[styles.actionLabel, { color: colors.destructive }]}
+              >
+                Delete plant
+              </Text>
+            </ListRow>
+          </Card>
+        </View>
+      </ScrollView>
     </ModalScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  heading: {
-    ...typography.displayLarge,
-    paddingHorizontal: spacing[22],
-    marginBottom: spacing[10],
-  },
   scroller: {
     flex: 1,
   },
   scroll: {
-    paddingHorizontal: spacing[22],
+    paddingHorizontal: spacing[16],
+  },
+  hero: {
+    paddingTop: spacing[8],
     paddingBottom: spacing[16],
+    gap: spacing[8],
+  },
+  title: {
+    ...typography.largeTitle,
+  },
+  subtitle: {
+    ...typography.subhead,
+  },
+  metaPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[8],
+    paddingHorizontal: spacing[12],
+    paddingVertical: spacing[8],
+    borderRadius: radii.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginTop: spacing[4],
+  },
+  metaPillText: {
+    ...typography.footnote,
+    fontWeight: '600',
   },
   section: {
-    marginTop: spacing[18],
-  },
-  sectionTitle: {
-    marginBottom: spacing[8],
-  },
-  field: {
-    marginBottom: spacing[12],
-  },
-  fieldLabel: {
-    ...typography.bodySmallStrong,
-    marginBottom: spacing[4],
-  },
-  fieldValue: {
-    ...typography.bodyLarge,
-    lineHeight: 23,
-  },
-  plantedDate: {
-    ...typography.bodyLarge,
-    marginBottom: spacing[4],
+    marginTop: spacing[8],
+    marginBottom: spacing[16],
   },
   activityRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    minHeight: 36,
-    paddingVertical: spacing[6],
+    gap: spacing[12],
+    paddingHorizontal: spacing[16],
+    paddingVertical: spacing[12],
   },
-  activityIcon: {
-    width: spacing[28],
-    marginTop: 1,
+  iconWell: {
+    width: 30,
+    height: 30,
+    borderRadius: radii.control,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   activityColumn: {
     flex: 1,
+    gap: spacing[4],
   },
   activityLabel: {
     ...typography.body,
   },
-  activityMonths: {
-    marginTop: spacing[2],
-    ...typography.bodySmall,
-    fontWeight: '600',
+  monthRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing[4],
   },
-  actions: {
-    gap: spacing[9],
-    paddingTop: spacing[8],
-    paddingHorizontal: spacing[22],
+  monthPill: {
+    paddingHorizontal: spacing[8],
+    paddingVertical: spacing[4],
+    borderRadius: radii.pill,
   },
-  actionsPinned: {
-    gap: spacing[9],
+  monthPillText: {
+    ...typography.footnoteStrong,
   },
-  actionsInline: {
-    gap: spacing[9],
-    marginTop: spacing[24],
+  detailRow: {
+    paddingHorizontal: spacing[16],
+    paddingVertical: spacing[12],
+    gap: spacing[4],
+  },
+  detailLabel: {
+    ...typography.footnoteStrong,
+  },
+  detailValue: {
+    ...typography.body,
+  },
+  actionLabel: {
+    ...typography.bodyStrong,
+    flex: 1,
   },
 });

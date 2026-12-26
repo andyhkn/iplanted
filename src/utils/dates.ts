@@ -1,5 +1,20 @@
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+const MONTH_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
 function pad2(value: number): string {
   return String(value).padStart(2, '0');
 }
@@ -44,4 +59,24 @@ export function isValidLocalDate(value: string): boolean {
 
 export function todayLocalDate(now: Date = new Date()): string {
   return formatLocalDate(now);
+}
+
+/**
+ * Read a stored YYYY-MM-DD date as words, for example '27 Dec 2026'.
+ * Storage stays YYYY-MM-DD. An invalid value is returned unchanged.
+ */
+export function formatDisplayDate(value: string): string {
+  const match = DATE_PATTERN.exec(value);
+  if (!match) {
+    return value;
+  }
+
+  const parsed = parseLocalDate(value);
+  if (parsed === null) {
+    return value;
+  }
+
+  const day = Number(match[3]);
+  const month = MONTH_SHORT[parsed.getMonth()];
+  return `${day} ${month} ${parsed.getFullYear()}`;
 }

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
@@ -7,6 +8,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { SymbolView } from 'expo-symbols';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { useTextScale } from '../../theme/useTextScale';
@@ -19,47 +21,126 @@ import {
 
 export interface ModalHeaderProps {
   title: string;
-  /** Show a Back button when this is set. */
+  /** Left "Back" action. Shown with a leading chevron. */
   onBack?: () => void;
   backLabel?: string;
-  /** Optional right-hand slot. A spacer keeps the heading centred. */
+  /** Explicit left label and action, for Cancel / Close. */
+  leftLabel?: string;
+  onLeft?: () => void;
+  /** Plain text right action, such as Save or Edit. */
+  rightLabel?: string;
+  onRight?: () => void;
+  rightDisabled?: boolean;
+  rightLoading?: boolean;
+  /** Custom right node instead of rightLabel. */
   right?: ReactNode;
   style?: StyleProp<ViewStyle>;
 }
 
 /**
- * One header for every full-screen modal. The heading is centred between two
- * 64pt slots at default text size. At accessibility text sizes the layout
- * stacks: Back stays on its own row and the heading wraps below it, so the
- * two never collide.
+ * The top navigation bar for every full-screen modal. The heading is centred
+ * between two equal slots at default text size. At accessibility text sizes
+ * the layout stacks so the actions never collide with the heading.
  */
 export default function ModalHeader({
   title,
   onBack,
   backLabel = 'Back',
+  leftLabel,
+  onLeft,
+  rightLabel,
+  onRight,
+  rightDisabled = false,
+  rightLoading = false,
   right,
   style,
 }: ModalHeaderProps) {
   const { colors } = useTheme();
   const { isAccessibilityText } = useTextScale();
 
+  const leftAction = onLeft ?? onBack;
+  const leftText = leftLabel ?? (onBack !== undefined ? backLabel : null);
+  const showLeftChevron = leftLabel === undefined && onBack !== undefined;
+
+  const left = leftAction ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={leftText ?? 'Back'}
+      accessibilityState={{ disabled: false }}
+      hitSlop={8}
+      onPress={leftAction}
+      style={({ pressed }) => [
+        styles.side,
+        isAccessibilityText && styles.stackedSide,
+        pressed && styles.pressed,
+      ]}
+    >
+      {showLeftChevron ? (
+        <SymbolView
+          name="chevron.left"
+          size={17}
+          weight="semibold"
+          tintColor={colors.primary}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        />
+      ) : null}
+      <Text
+        style={[styles.actionText, { color: colors.primary }]}
+        numberOfLines={isAccessibilityText ? undefined : 1}
+      >
+        {leftText}
+      </Text>
+    </Pressable>
+  ) : (
+    <View style={[styles.side, isAccessibilityText && styles.stackedSpacer]} />
+  );
+
+  let rightNode: ReactNode = null;
+  if (right !== undefined) {
+    rightNode = right;
+  } else if (rightLabel !== undefined && onRight !== undefined) {
+    rightNode = (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={rightLabel}
+        accessibilityState={{ disabled: rightDisabled || rightLoading }}
+        disabled={rightDisabled || rightLoading}
+        hitSlop={8}
+        onPress={onRight}
+        style={({ pressed }) => [
+          styles.side,
+          styles.rightSide,
+          isAccessibilityText && styles.stackedSide,
+          pressed && !rightDisabled && styles.pressed,
+        ]}
+      >
+        {rightLoading ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : (
+          <Text
+            style={[
+              styles.actionText,
+              {
+                color: rightDisabled ? colors.disabledText : colors.primary,
+              },
+            ]}
+            numberOfLines={isAccessibilityText ? undefined : 1}
+          >
+            {rightLabel}
+          </Text>
+        )}
+      </Pressable>
+    );
+  } else {
+    rightNode = (
+      <View style={[styles.side, isAccessibilityText && styles.stackedSpacer]} />
+    );
+  }
+
   return (
     <View style={[styles.header, isAccessibilityText && styles.stacked, style]}>
-      {onBack ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={onBack}
-          style={[styles.headerButton, isAccessibilityText && styles.stackedButton]}
-        >
-          <Text style={[styles.headerButtonText, { color: colors.primary }]}>
-            {backLabel}
-          </Text>
-        </Pressable>
-      ) : (
-        <View
-          style={[styles.headerButton, isAccessibilityText && styles.stackedSpacer]}
-        />
-      )}
+      {left}
       <Text
         accessibilityRole="header"
         style={[
@@ -70,11 +151,7 @@ export default function ModalHeader({
       >
         {title}
       </Text>
-      {right ?? (
-        <View
-          style={[styles.headerButton, isAccessibilityText && styles.stackedSpacer]}
-        />
-      )}
+      {rightNode}
     </View>
   );
 }
@@ -83,35 +160,47 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing[20],
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: spacing[16],
+    gap: spacing[8],
   },
   stacked: {
     flexDirection: 'column',
     alignItems: 'stretch',
   },
-  headerButton: {
+  side: {
     minWidth: 64,
     minHeight: MIN_TOUCH_TARGET,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[4],
   },
-  stackedButton: {
+  rightSide: {
+    justifyContent: 'flex-end',
+  },
+  stackedSide: {
     alignSelf: 'flex-start',
+    justifyContent: 'flex-start',
   },
   stackedSpacer: {
     display: 'none',
   },
-  headerButtonText: {
+  actionText: {
     ...typography.body,
     fontWeight: '600',
   },
   heading: {
     flex: 1,
-    ...typography.heading,
+    ...typography.headline,
     textAlign: 'center',
   },
   stackedHeading: {
     flex: 0,
     marginTop: spacing[4],
+    marginBottom: spacing[4],
     textAlign: 'left',
+  },
+  pressed: {
+    opacity: PRESSED_OPACITY,
   },
 });

@@ -7,10 +7,12 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SymbolView } from 'expo-symbols';
 
 import { useTheme } from '../theme/ThemeProvider';
 import { radii, spacing, typography } from '../theme/tokens';
 import Button from './ui/Button';
+import Card from './ui/Card';
 import ListRow from './ui/ListRow';
 import ModalHeader from './ui/ModalHeader';
 
@@ -108,7 +110,7 @@ export default function SearchablePicker(props: SearchablePickerProps) {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
             styles.gutter,
-            { paddingBottom: insets.bottom + spacing[20] },
+            { paddingBottom: insets.bottom + spacing[24] },
           ]}
         >
           <Text style={[styles.label, { color: colors.textSecondary }]}>
@@ -128,7 +130,8 @@ export default function SearchablePicker(props: SearchablePickerProps) {
             style={[
               styles.input,
               {
-                borderColor: colors.borderInput,
+                backgroundColor: colors.surfaceElevated,
+                borderColor: colors.borderHairline,
                 color: colors.textPrimary,
               },
             ]}
@@ -151,31 +154,50 @@ export default function SearchablePicker(props: SearchablePickerProps) {
 
   const showOtherRow = allowCustom;
   const showClearRow = showClear && value !== null;
+  const showEmptyMessage = filtered.length === 0 && showSearch;
+  const totalRows =
+    filtered.length + (showEmptyMessage ? 1 : 0) + (showOtherRow ? 1 : 0) + (showClearRow ? 1 : 0);
+  let rowIndex = 0;
+  function nextIsLast(): boolean {
+    rowIndex += 1;
+    return rowIndex === totalRows;
+  }
 
   return (
     <View style={styles.panel}>
       <ModalHeader title={title} onBack={onClose} style={styles.header} />
 
       {showSearch ? (
-        <View style={styles.gutter}>
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder={`Search ${title.toLowerCase()}`}
-            placeholderTextColor={colors.textMuted}
-            accessibilityLabel={`Search ${title.toLowerCase()}`}
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="search"
-            clearButtonMode="while-editing"
+        <View style={[styles.gutter, styles.searchWrap]}>
+          <View
             style={[
-              styles.input,
+              styles.searchBar,
               {
-                borderColor: colors.borderInput,
-                color: colors.textPrimary,
+                backgroundColor: colors.surfaceElevated,
+                borderColor: colors.borderHairline,
               },
             ]}
-          />
+          >
+            <SymbolView
+              name="magnifyingglass"
+              size={17}
+              tintColor={colors.textMuted}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder={`Search ${title.toLowerCase()}`}
+              placeholderTextColor={colors.textMuted}
+              accessibilityLabel={`Search ${title.toLowerCase()}`}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              clearButtonMode="while-editing"
+              style={[styles.searchInput, { color: colors.textPrimary }]}
+            />
+          </View>
         </View>
       ) : null}
 
@@ -183,59 +205,75 @@ export default function SearchablePicker(props: SearchablePickerProps) {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.list,
-          { paddingBottom: insets.bottom + spacing[30] },
+          { paddingBottom: insets.bottom + spacing[24] },
         ]}
       >
-        {filtered.map((option) => {
-          const selected = option === value;
-          const isLast = !showOtherRow && !showClearRow;
-          return (
-            <ListRow
-              key={option}
-              selected={selected}
-              last={isLast}
-              accessibilityState={{ selected }}
-              onPress={() => onSelect(option)}
-            >
-              <Text style={[styles.rowText, { color: colors.textPrimary }]}>
-                {option}
-              </Text>
-              {selected ? (
-                <Text style={[styles.tick, { color: colors.primary }]}>
-                  Selected
+        <Card>
+          {filtered.map((option) => {
+            const selected = option === value;
+            return (
+              <ListRow
+                key={option}
+                selected={selected}
+                last={nextIsLast()}
+                accessibilityState={{ selected }}
+                onPress={() => onSelect(option)}
+              >
+                <Text style={[styles.rowText, { color: colors.textPrimary }]}>
+                  {option}
                 </Text>
-              ) : null}
+                {selected ? (
+                  <SymbolView
+                    name="checkmark"
+                    size={17}
+                    weight="semibold"
+                    tintColor={colors.primary}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no"
+                  />
+                ) : null}
+              </ListRow>
+            );
+          })}
+
+          {showEmptyMessage ? (
+            <ListRow last={nextIsLast()}>
+              <Text style={[styles.empty, { color: colors.textMuted }]}>
+                {allowCustom
+                  ? `No matches. Choose ${customRowLabel} to type your own.`
+                  : 'No matches.'}
+              </Text>
             </ListRow>
-          );
-        })}
+          ) : null}
 
-        {filtered.length === 0 && showSearch ? (
-          <Text style={[styles.empty, { color: colors.textMuted }]}>
-            {allowCustom
-              ? `No matches. Choose ${customRowLabel} to type your own.`
-              : 'No matches.'}
-          </Text>
-        ) : null}
+          {showOtherRow ? (
+            <ListRow
+              last={nextIsLast()}
+              onPress={startCustom}
+              accessibilityLabel={customRowLabel}
+            >
+              <Text style={[styles.otherText, { color: colors.primary }]}>
+                {customRowLabel}
+              </Text>
+              <SymbolView
+                name="chevron.right"
+                size={14}
+                weight="semibold"
+                tintColor={colors.textMuted}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
+            </ListRow>
+          ) : null}
 
-        {showOtherRow ? (
-          <ListRow
-            last={!showClearRow}
-            onPress={startCustom}
-            style={styles.otherRow}
-          >
-            <Text style={[styles.otherText, { color: colors.primary }]}>
-              {customRowLabel}
-            </Text>
-          </ListRow>
-        ) : null}
-
-        {showClearRow ? (
-          <ListRow last onPress={() => onSelect(null)}>
-            <Text style={[styles.clearText, { color: colors.destructive }]}>
-              Clear {title.toLowerCase()}
-            </Text>
-          </ListRow>
-        ) : null}
+          {showClearRow ? (
+            <ListRow last={nextIsLast()} onPress={() => onSelect(null)}>
+              <Text style={[styles.clearText, { color: colors.destructive }]}>
+                Clear {title.toLowerCase()}
+              </Text>
+            </ListRow>
+          ) : null}
+        </Card>
       </ScrollView>
     </View>
   );
@@ -246,58 +284,68 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   gutter: {
-    paddingHorizontal: spacing[20],
+    paddingHorizontal: spacing[16],
   },
   header: {
-    marginBottom: spacing[12],
+    marginBottom: spacing[8],
   },
   label: {
-    ...typography.bodySmallStrong,
-    marginBottom: spacing[6],
+    ...typography.footnoteStrong,
+    marginBottom: spacing[8],
+  },
+  searchWrap: {
+    marginBottom: spacing[8],
+  },
+  searchBar: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[8],
+    borderRadius: radii.control,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing[12],
+    paddingVertical: spacing[8],
+  },
+  searchInput: {
+    ...typography.body,
+    flex: 1,
+    paddingVertical: 0,
   },
   input: {
     minHeight: 48,
-    borderWidth: 1,
-    borderRadius: radii[10],
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radii.input,
     paddingHorizontal: spacing[12],
-    paddingVertical: spacing[8],
-    ...typography.bodyLarge,
+    paddingVertical: spacing[12],
+    ...typography.body,
   },
   hint: {
     ...typography.footnote,
-    marginTop: spacing[10],
+    marginTop: spacing[8],
   },
   list: {
-    paddingTop: spacing[10],
-    paddingHorizontal: spacing[20],
+    paddingHorizontal: spacing[16],
+    paddingTop: spacing[4],
   },
   rowText: {
     flex: 1,
     flexShrink: 1,
-    ...typography.bodyLarge,
-  },
-  tick: {
-    flexShrink: 0,
-    marginLeft: spacing[10],
-    ...typography.footnoteStrong,
+    ...typography.body,
   },
   empty: {
-    ...typography.small,
-    paddingHorizontal: spacing[12],
-    paddingVertical: spacing[10],
-  },
-  otherRow: {
-    marginTop: spacing[8],
-    borderBottomWidth: 0,
+    ...typography.subhead,
+    flexShrink: 1,
   },
   otherText: {
-    ...typography.bodyLarge,
+    flex: 1,
+    ...typography.body,
     fontWeight: '600',
   },
   clearText: {
+    flex: 1,
     ...typography.body,
   },
   useButton: {
-    marginTop: spacing[18],
+    marginTop: spacing[24],
   },
 });

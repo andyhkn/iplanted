@@ -6,11 +6,12 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { SymbolView } from 'expo-symbols';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import {
+  MIN_TOUCH_TARGET,
   PRESSED_OPACITY,
-  radii,
   spacing,
   typography,
 } from '../../theme/tokens';
@@ -19,22 +20,23 @@ export interface SelectFieldProps {
   value: string | null;
   placeholder: string;
   onPress: () => void;
+  /** Small caps label shown on the left, used inside a Card row. */
+  label?: string;
   accessibilityLabel?: string;
-  /** Show the "Change" action when a value is set. Default true. */
-  showChange?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
 /**
- * Dropdown trigger: a bordered row that shows the current value and offers
- * "Change" once a value exists. Shared by Explore and the plant form.
+ * A selection row: optional label on the left, the current value (or the
+ * placeholder) on the right, and a chevron that opens the picker. Works both
+ * inside a Card row and on its own.
  */
 export default function SelectField({
   value,
   placeholder,
   onPress,
+  label,
   accessibilityLabel,
-  showChange = true,
   style,
 }: SelectFieldProps) {
   const { colors } = useTheme();
@@ -43,51 +45,57 @@ export default function SelectField({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={accessibilityLabel ?? label ?? placeholder}
       accessibilityState={{ expanded: false }}
+      hitSlop={4}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        { borderColor: colors.borderInput },
-        style,
-        pressed && styles.pressed,
-      ]}
+      style={({ pressed }) => [styles.row, style, pressed && styles.pressed]}
     >
-      <View style={styles.textColumn}>
+      {label !== undefined ? (
+        <Text style={[styles.label, { color: colors.textPrimary }]}>
+          {label}
+        </Text>
+      ) : null}
+      <View style={styles.valueColumn}>
         <Text
+          numberOfLines={2}
           style={{
-            color: hasValue ? colors.textPrimary : colors.textMuted,
-            ...typography.bodyLarge,
+            color: hasValue ? colors.textSecondary : colors.textMuted,
+            ...typography.body,
+            textAlign: label !== undefined ? 'right' : 'left',
           }}
         >
           {hasValue ? value : placeholder}
         </Text>
       </View>
-      {hasValue && showChange ? (
-        <Text style={[styles.change, { color: colors.primary }]}>Change</Text>
-      ) : null}
+      <SymbolView
+        name="chevron.right"
+        size={14}
+        weight="semibold"
+        tintColor={colors.textMuted}
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+      />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  button: {
+  row: {
     minHeight: 48,
-    borderWidth: 1,
-    borderRadius: radii[10],
-    paddingHorizontal: spacing[12],
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  textColumn: {
-    flex: 1,
+    gap: spacing[12],
     paddingVertical: spacing[8],
   },
-  change: {
-    ...typography.small,
-    fontWeight: '600',
+  label: {
+    ...typography.body,
     flexShrink: 0,
-    marginLeft: spacing[10],
+  },
+  valueColumn: {
+    flex: 1,
+    minHeight: MIN_TOUCH_TARGET / 2,
+    justifyContent: 'center',
   },
   pressed: {
     opacity: PRESSED_OPACITY,

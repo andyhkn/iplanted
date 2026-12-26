@@ -22,6 +22,7 @@ import PlacementControls from './src/components/PlacementControls';
 import PlantDetailModal from './src/components/PlantDetailModal';
 import ExploreModal from './src/components/ExploreModal';
 import SettingsModal from './src/components/SettingsModal';
+import DesignSystemPreview from './src/components/DesignSystemPreview';
 import PlantFormModal, {
   type PlantFormValues,
 } from './src/components/PlantFormModal';
@@ -47,8 +48,13 @@ import {
   filterPlants,
   isExploreFilterActive,
   plantMatchesExploreFilter,
+  resolveFilterMonth,
   type ExploreFilter,
 } from './src/domain/exploreFilter';
+import {
+  ACTIVITY_LABELS,
+  MONTH_SHORT_LABELS,
+} from './src/domain/activities';
 import {
   ThemeProvider,
   useTheme,
@@ -61,6 +67,7 @@ import {
   PRESSED_OPACITY,
   radii,
   spacing,
+  tabularNums,
   typography,
 } from './src/theme/tokens';
 
@@ -74,7 +81,8 @@ type UiState =
   | { kind: 'editing'; plantId: string }
   | { kind: 'adjusting'; plantId: string; candidate: PlantCandidate | null }
   | { kind: 'exploring' }
-  | { kind: 'settings' };
+  | { kind: 'settings' }
+  | { kind: 'designPreview' };
 
 type BootState =
   | { kind: 'loading' }
@@ -102,7 +110,7 @@ function getInitialCamera(plants: PlantRecord[]): {
 }
 
 function LoadingScreen() {
-  const { colors } = useTheme();
+  const { colors, statusBarStyle } = useTheme();
   const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.centre}>
@@ -110,14 +118,14 @@ function LoadingScreen() {
       <Text style={[styles.centreText, { color: colors.textPrimary }]}>
         Opening your plant records...
       </Text>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBarStyle} />
     </View>
   );
 }
 
 function ErrorScreen({ message }: { message: string }) {
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const { colors, statusBarStyle } = useTheme();
   const styles = useThemedStyles(createStyles);
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -141,7 +149,7 @@ function ErrorScreen({ message }: { message: string }) {
           of the project what this message says.
         </Text>
       </ScrollView>
-      <StatusBar style="dark" />
+      <StatusBar style={statusBarStyle} />
     </View>
   );
 }
@@ -284,12 +292,6 @@ function OrchardScreen({
         : { kind: 'placing', candidate },
     );
     mapRef.current?.centerOn(outcome.coordinates, 'orchard');
-
-    if (outcome.accuracy !== null && outcome.accuracy > 10) {
-      setNotice(
-        `Accuracy is about ${Math.round(outcome.accuracy)} m - tap the map to refine the position.`,
-      );
-    }
   }
 
   function handleAddPlacing() {
@@ -662,6 +664,74 @@ function OrchardScreen({
 
   const visiblePlants = filterPlants(plants, exploreFilter);
   const filterActive = isExploreFilterActive(exploreFilter);
+  const placingMode = ui.kind === 'placing' || ui.kind === 'adjusting';
+
+  /** A short summary of the active filter, for the idle pill. */
+  function filterSummary(): string {
+    if (visiblePlants.length === 0) {
+      return 'No matches';
+    }
+    const parts: string[] = [];
+    const month =
+      exploreFilter.monthChoice === null
+        ? null
+        : (MONTH_SHORT_LABELS[resolveFilterMonth(exploreFilter) - 1] ?? null);
+
+    if (exploreFilter.activities.length > 0) {
+      const labels = exploreFilter.activities
+        .map((type) => ACTIVITY_LABELS[type])
+        .join(', ');
+      parts.push(month === null ? labels : `${labels} (${month})`);
+    } else if (month !== null) {
+      parts.push(`Any activity (${month})`);
+    }
+    if (exploreFilter.category !== null) {
+      parts.push(exploreFilter.category);
+    }
+    if (exploreFilter.speciesCommon !== null) {
+      parts.push(exploreFilter.speciesCommon);
+    }
+    return parts.length > 0 ? parts.join(' · ') : 'Filters on';
+  }
+
+  function placementPill() {
+    if (candidate === null) {
+      return (
+        <View style={styles.placementPill} pointerEvents="none">
+          <View style={styles.pillIconWell}>
+            <SymbolView
+              name="mappin.and.ellipse"
+              size={20}
+              tintColor={overlay.accent}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
+          </View>
+          <View style={styles.pillTextColumn}>
+            <Text style={styles.pillTitle}>Tap anywhere on the map</Text>
+            <Text style={styles.pillSubtitle}>
+              {ui.kind === 'adjusting'
+                ? 'Choose where this plant is growing'
+                : 'Choose where your plant is growing'}
+            </Text>
+          </View>
+        </View>
+      );
+    }
+
+    const line =
+      candidate.location_source === 'gps'
+        ? candidate.accuracy_m === null
+          ? 'GPS position · tap the map to refine'
+          : `Accuracy ~${Math.round(candidate.accuracy_m)} m · tap the map to refine`
+        : 'Tap elsewhere to move the pin';
+
+    return (
+      <View style={styles.placementPill} pointerEvents="none">
+        <Text style={[styles.pillLine, tabularNums]}>{line}</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -690,7 +760,7 @@ function OrchardScreen({
             disabled={isLocating}
             onPress={() => void handleLocateMe()}
             style={({ pressed }) => [
-              styles.compass,
+              styles.locateButton,
               (pressed || isLocating) && styles.pressed,
             ]}
           >
@@ -698,8 +768,8 @@ function OrchardScreen({
               <ActivityIndicator color={colors.primary} />
             ) : (
               <SymbolView
-                name="safari"
-                size={24}
+                name="location.fill"
+                size={20}
                 tintColor={colors.primary}
                 accessibilityElementsHidden
                 importantForAccessibility="no"
@@ -709,61 +779,36 @@ function OrchardScreen({
         ) : null}
 
         <View style={styles.topBanners} pointerEvents="box-none">
+          {placingMode ? placementPill() : null}
+
           {notice !== null ? (
             <View style={styles.notice} pointerEvents="none">
-              <Text style={styles.noticeText}>{notice}</Text>
+              <Text style={[styles.noticeText, tabularNums]}>{notice}</Text>
             </View>
           ) : null}
 
           {plants.length === 0 && ui.kind === 'idle' && notice === null ? (
             <View style={styles.notice} pointerEvents="none">
               <Text style={styles.noticeText}>
-                No plants yet - tap Add to place your first plant
+                No plants yet — tap Add to place your first plant
               </Text>
             </View>
           ) : null}
         </View>
       </View>
 
-      {(ui.kind === 'placing' || ui.kind === 'adjusting') &&
-      ui.candidate === null ? (
-        <View style={styles.mapPromptWrap} pointerEvents="none">
-          <View style={styles.mapPrompt}>
-            <SymbolView
-              name="mappin.and.ellipse"
-              size={32}
-              tintColor={overlay.accent}
-              accessibilityElementsHidden
-              importantForAccessibility="no"
-            />
-            <Text style={styles.mapPromptTitle}>Tap anywhere on the map</Text>
-            <Text style={styles.mapPromptSubtitle}>
-              {ui.kind === 'adjusting'
-                ? 'Choose where this plant is growing'
-                : 'Choose where your plant is growing'}
-            </Text>
-          </View>
-        </View>
-      ) : null}
-
       <PlacementControls
         mode={mapMode}
         hasCandidate={candidate !== null}
         isLocating={isLocating}
-        candidateIsGps={candidate?.location_source === 'gps'}
-        candidateAccuracy={candidate?.accuracy_m ?? null}
         banner={
           ui.kind === 'idle' && filterActive && plants.length > 0 ? (
-            <View
-              style={[
-                styles.filterBanner,
-                isAccessibilityText && styles.filterBannerStacked,
-              ]}
-            >
-              <Text style={styles.filterBannerText}>
-                {visiblePlants.length === 0
-                  ? 'No plants match your filters'
-                  : `Showing ${visiblePlants.length} of ${plants.length} plants`}
+            <View style={styles.filterPill}>
+              <Text
+                style={[styles.filterPillText, tabularNums]}
+                numberOfLines={isAccessibilityText ? undefined : 1}
+              >
+                {filterSummary()}
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -771,13 +816,18 @@ function OrchardScreen({
                 hitSlop={8}
                 onPress={handleClearFilter}
                 style={({ pressed }) => [
-                  styles.filterBannerButton,
+                  styles.filterPillButton,
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.filterBannerButtonText}>
-                  {visiblePlants.length === 0 ? 'Clear filters' : 'Clear'}
-                </Text>
+                <SymbolView
+                  name="xmark"
+                  size={15}
+                  weight="semibold"
+                  tintColor={colors.primary}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                />
               </Pressable>
             </View>
           ) : null
@@ -823,8 +873,13 @@ function OrchardScreen({
           isImporting={isImporting}
           onExport={() => void handleExportCsv()}
           onImport={() => void handleImportCsv()}
+          onOpenDesignPreview={() => setUi({ kind: 'designPreview' })}
           onClose={handleCloseSettings}
         />
+      ) : null}
+
+      {ui.kind === 'designPreview' ? (
+        <DesignSystemPreview onClose={() => setUi({ kind: 'settings' })} />
       ) : null}
 
       {ui.kind === 'viewing' && viewingPlant !== null ? (
@@ -843,7 +898,8 @@ function OrchardScreen({
           ui.kind === 'creating' ||
           ui.kind === 'editing' ||
           ui.kind === 'exploring' ||
-          ui.kind === 'settings'
+          ui.kind === 'settings' ||
+          ui.kind === 'designPreview'
             ? theme.statusBarStyle
             : 'light'
         }
@@ -919,7 +975,7 @@ function createStyles(theme: Theme) {
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.background,
-      paddingHorizontal: spacing[28],
+      paddingHorizontal: spacing[32],
     },
     centreText: {
       marginTop: spacing[12],
@@ -929,16 +985,15 @@ function createStyles(theme: Theme) {
       flexGrow: 1,
       justifyContent: 'center',
       alignItems: 'center',
-      paddingHorizontal: spacing[28],
+      paddingHorizontal: spacing[32],
     },
     errorTitle: {
-      ...typography.heading,
-      fontWeight: '600',
+      ...typography.title2,
       textAlign: 'center',
     },
     errorText: {
-      marginTop: spacing[10],
-      ...typography.bodySmall,
+      marginTop: spacing[12],
+      ...typography.body,
       textAlign: 'center',
     },
     topStack: {
@@ -948,105 +1003,100 @@ function createStyles(theme: Theme) {
       right: 0,
       flexDirection: 'row',
       alignItems: 'flex-start',
-      gap: spacing[10],
+      gap: spacing[8],
       paddingLeft: spacing[16],
       paddingRight: spacing[16],
     },
     topBanners: {
       flex: 1,
+      gap: spacing[8],
     },
-    compass: {
+    locateButton: {
       width: 46,
       height: 46,
-      minWidth: 46,
-      minHeight: 46,
-      borderRadius: radii[23],
+      borderRadius: radii.pill,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: overlay.lightSurface,
+      backgroundColor: colors.idleDockBg,
       borderWidth: StyleSheet.hairlineWidth,
-      borderColor: overlay.lightBorder,
+      borderColor: colors.idleDockBorder,
       shadowColor: overlay.shadow,
-      shadowOpacity: 0.25,
-      shadowRadius: 4,
-      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.18,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 3 },
       elevation: 3,
     },
-    mapPromptWrap: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: spacing[24],
-      paddingBottom: spacing[110],
-    },
-    mapPrompt: {
-      alignItems: 'center',
-      gap: spacing[6],
-      paddingHorizontal: spacing[22],
-      paddingVertical: spacing[18],
-      borderRadius: radii[16],
-      backgroundColor: overlay.darkScrim,
-    },
-    mapPromptTitle: {
-      ...typography.title,
-      color: overlay.onDark,
-      textAlign: 'center',
-    },
-    mapPromptSubtitle: {
-      ...typography.small,
-      color: overlay.onDarkMuted,
-      textAlign: 'center',
-    },
-    notice: {
-      marginBottom: spacing[8],
-      backgroundColor: overlay.darkToast,
-      borderRadius: radii[10],
-      paddingHorizontal: spacing[14],
-      paddingVertical: spacing[10],
-    },
-    noticeText: {
-      color: overlay.onDark,
-      ...typography.small,
-      textAlign: 'center',
-    },
-    filterBanner: {
-      marginBottom: spacing[10],
-      backgroundColor: overlay.lightSurface,
-      borderWidth: 1,
-      borderColor: colors.primary,
-      borderRadius: radii[12],
-      paddingHorizontal: spacing[14],
-      paddingVertical: spacing[6],
+    placementPill: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing[10],
+      gap: spacing[12],
+      backgroundColor: overlay.pill,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: overlay.border,
+      borderRadius: radii.card,
+      paddingHorizontal: spacing[16],
+      paddingVertical: spacing[12],
     },
-    filterBannerStacked: {
-      flexDirection: 'column',
-      alignItems: 'stretch',
+    pillIconWell: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+      // Intentional: a soft green halo behind the pin, fixed in both modes.
+      backgroundColor: 'rgba(107, 203, 130, 0.16)',
     },
-    filterBannerText: {
+    pillTextColumn: {
       flex: 1,
-      color: colors.primary,
-      ...typography.small,
-      fontWeight: '600',
+      gap: spacing[4],
     },
-    filterBannerButton: {
+    pillTitle: {
+      ...typography.bodyStrong,
+      color: overlay.text,
+    },
+    pillSubtitle: {
+      ...typography.footnote,
+      color: overlay.textMuted,
+    },
+    pillLine: {
+      ...typography.footnoteStrong,
+      color: overlay.text,
+      flex: 1,
+    },
+    notice: {
+      backgroundColor: overlay.pill,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: overlay.border,
+      borderRadius: radii.card,
+      paddingHorizontal: spacing[16],
+      paddingVertical: spacing[12],
+    },
+    noticeText: {
+      ...typography.footnote,
+      color: overlay.text,
+      textAlign: 'center',
+    },
+    filterPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing[4],
+      marginBottom: spacing[8],
+      backgroundColor: colors.surface,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.borderHairline,
+      borderRadius: radii.pill,
+      paddingLeft: spacing[16],
+    },
+    filterPillText: {
+      flex: 1,
+      ...typography.subheadStrong,
+      color: colors.primary,
+    },
+    filterPillButton: {
       minWidth: MIN_TOUCH_TARGET,
       minHeight: MIN_TOUCH_TARGET,
-      justifyContent: 'center',
       alignItems: 'center',
-      paddingHorizontal: spacing[6],
-    },
-    filterBannerButtonText: {
-      color: colors.primary,
-      ...typography.bodySmall,
-      fontWeight: '700',
-      textAlign: 'center',
+      justifyContent: 'center',
     },
     pressed: {
       opacity: PRESSED_OPACITY,

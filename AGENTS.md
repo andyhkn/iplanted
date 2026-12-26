@@ -15,7 +15,7 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 - UI components live in `src/components/`. Shared primitives (modal shell, header, button, section header, select field, list row) live in `src/components/ui/`.
 - Design tokens and theming live in `src/theme/`: `tokens.ts` (spacing, radii, type, colours, overlay colours), `ThemeProvider.tsx` (`useTheme`, `useThemedStyles`), `useTextScale.ts` (Dynamic Type breakpoints).
 - Never stack React Native `<Modal>`s. Swap content inside the one open modal instead.
-- Keep `userInterfaceStyle` as `"light"` in `app.json` until the dark theme work is planned.
+- `app.json` sets `"userInterfaceStyle": "automatic"`. Colours come from `lightColors` / `darkColors` in `src/theme/tokens.ts`. Never hardcode a colour in a component, and never paint white text on `colors.primary` — use `colors.onPrimary`.
 
 ## Expo Services
 

@@ -1,44 +1,40 @@
-import {
-  StyleSheet,
+import type { ReactNode } from 'react';
+import { StyleSheet,
   Text,
   type StyleProp,
   type TextStyle,
 } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
-import { typography } from '../../theme/tokens';
+import { spacing, typography } from '../../theme/tokens';
 
 export interface SectionHeaderProps {
   title: string;
-  /** Large is the 20pt form/Explore heading, small is the 16pt detail heading. */
-  size?: 'large' | 'small';
   style?: StyleProp<TextStyle>;
 }
 
-/** One section heading style for Explore, the plant form and plant detail. */
-export default function SectionHeader({
-  title,
-  size = 'large',
-  style,
-}: SectionHeaderProps) {
+/**
+ * The calm iOS inset-grouped section label: small, uppercase, spaced out and
+ * indented a little past the card edge.
+ */
+export default function SectionHeader({ title, style }: SectionHeaderProps) {
   const { colors } = useTheme();
   return (
     <Text
       accessibilityRole="header"
-      style={[
-        size === 'large' ? typography.heading : styles.small,
-        { color: colors.textHeading },
-        style,
-      ]}
+      style={[styles.label, { color: colors.textSecondary }, style]}
     >
-      {title}
+      {title.toUpperCase()}
     </Text>
   );
 }
 
 const styles = StyleSheet.create({
-  small: {
-    ...typography.body,
-    fontWeight: '700',
+  label: {
+    ...typography.caption,
+    fontWeight: '600',
+    letterSpacing: 0.4,
+    marginLeft: spacing[4],
+    marginBottom: spacing[8],
   },
 });

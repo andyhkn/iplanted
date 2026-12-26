@@ -1,5 +1,7 @@
+import { useRef } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Pressable,
   StyleSheet,
   Text,
@@ -7,11 +9,14 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { Platform } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import {
   MIN_TOUCH_TARGET,
   PRESSED_OPACITY,
+  PRESSED_SCALE,
   radii,
   spacing,
   typography,
@@ -28,15 +33,15 @@ export type ButtonVariant =
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const SIZES = {
-  sm: 44,
+  sm: MIN_TOUCH_TARGET,
   md: 48,
   lg: 50,
 } as const;
 
 const RADII = {
-  sm: radii[10],
-  md: radii[12],
-  lg: radii[12],
+  sm: radii.control,
+  md: radii.control,
+  lg: radii.control,
 } as const;
 
 export interface ButtonProps {
@@ -46,12 +51,30 @@ export interface ButtonProps {
   size?: ButtonSize;
   loading?: boolean;
   disabled?: boolean;
-  /** Neutral buttons can take an input-coloured hairline border. */
+  /** Neutral buttons can take a hairline border. */
   bordered?: boolean;
+  /** Optional press haptic. Default 'none'. */
+  haptic?: 'light' | 'medium' | 'none';
   style?: StyleProp<ViewStyle>;
   textStyle?: StyleProp<TextStyle>;
   accessibilityLabel?: string;
   accessibilityHint?: string;
+}
+
+/** Fire a press haptic on iOS only. Never throws. */
+function fireHaptic(kind: 'light' | 'medium') {
+  if (Platform.OS !== 'ios') {
+    return;
+  }
+  try {
+    void Haptics.impactAsync(
+      kind === 'light'
+        ? Haptics.ImpactFeedbackStyle.Light
+        : Haptics.ImpactFeedbackStyle.Medium,
+    );
+  } catch {
+    // Haptics are a nicety; a missing taptic engine must not break a press.
+  }
 }
 
 /**
@@ -66,86 +89,121 @@ export default function Button({
   loading = false,
   disabled = false,
   bordered = false,
+  haptic = 'none',
   style,
   textStyle,
   accessibilityLabel,
   accessibilityHint,
 }: ButtonProps) {
   const { colors, overlay } = useTheme();
+  const scale = useRef(new Animated.Value(1)).current;
   const overlayVariant =
     variant === 'overlayPrimary' || variant === 'overlayMuted';
+  const inactive = disabled || loading;
 
-  const container = [
-    styles.base,
-    { minHeight: SIZES[size], borderRadius: RADII[size] },
-    style,
-  ];
-  let background = colors.primary;
+  let background: string = colors.primary;
   let border: string | null = null;
-  let text = overlay.onDark;
+  let text: string = colors.onPrimary;
+  let spinner: string = colors.onPrimary;
 
-  if (variant === 'primary') {
-    // Keep the default primary styling.
-  } else if (variant === 'secondary') {
+  if (variant === 'secondary') {
     background = colors.primaryTint;
     border = colors.primary;
     text = colors.primary;
+    spinner = colors.primary;
   } else if (variant === 'neutral') {
-    background = colors.surfaceMuted;
-    border = bordered ? colors.borderInput : null;
-    text = colors.textSecondary;
+    background = colors.surfaceElevated;
+    border = bordered ? colors.borderHairline : null;
+    text = colors.textPrimary;
+    spinner = colors.textPrimary;
   } else if (variant === 'destructive') {
-    background = colors.background;
+    background = colors.surface;
     border = colors.destructive;
     text = colors.destructive;
+    spinner = colors.destructive;
   } else if (variant === 'overlayPrimary') {
     background = overlay.primaryFill;
-    text = overlay.onDark;
-  } else {
-    background = overlay.darkButtonMuted;
-    text = overlay.onDark;
+    border = null;
+    text = overlay.onPrimaryFill;
+    spinner = overlay.onPrimaryFill;
+  } else if (variant === 'overlayMuted') {
+    background = overlay.buttonMuted;
+    border = null;
+    text = overlay.text;
+    spinner = overlay.text;
   }
 
-  container.push({
-    backgroundColor: background,
-    borderWidth: border === null ? 0 : 1,
-    borderColor: border ?? undefined,
-  });
+  if (disabled) {
+    background = overlayVariant ? overlay.buttonMuted : colors.disabledBg;
+    border = null;
+    text = overlayVariant ? overlay.textMuted : colors.disabledText;
+    spinner = text;
+  }
 
-  const spinnerColor =
-    variant === 'primary' || overlayVariant
-      ? overlay.onDark
-      : variant === 'destructive'
-        ? colors.destructive
-        : colors.primary;
+  function handlePressIn() {
+    Animated.timing(scale, {
+      toValue: PRESSED_SCALE,
+      duration: 90,
+      useNativeDriver: true,
+    }).start();
+  }
+
+  function handlePressOut() {
+    Animated.timing(scale, {
+      toValue: 1,
+      duration: 120,
+      useNativeDriver: true,
+    }).start();
+  }
+
+  function handlePress() {
+    if (inactive) {
+      return;
+    }
+    if (haptic !== 'none') {
+      fireHaptic(haptic);
+    }
+    onPress();
+  }
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: disabled || loading, busy: loading }}
-      disabled={disabled || loading}
-      onPress={onPress}
-      style={({ pressed }) => [
-        container,
-        (pressed || disabled || loading) && styles.pressed,
-      ]}
-    >
-      {loading ? (
-        <ActivityIndicator color={spinnerColor} />
-      ) : (
-        <Text
-          style={[
-            size === 'sm' ? styles.textSmall : styles.text,
-            { color: text },
-            textStyle,
-          ]}
-        >
-          {label}
-        </Text>
-      )}
-    </Pressable>
+    <Animated.View style={[{ transform: [{ scale }] }, style]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityHint={accessibilityHint}
+        accessibilityState={{ disabled: inactive, busy: loading }}
+        disabled={inactive}
+        onPress={handlePress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        style={({ pressed }) => [
+          styles.base,
+          {
+            minHeight: SIZES[size],
+            borderRadius: RADII[size],
+            backgroundColor: background,
+            borderWidth: border === null ? 0 : StyleSheet.hairlineWidth,
+            borderColor: border ?? 'transparent',
+          },
+          pressed && !inactive && styles.pressed,
+        ]}
+      >
+        {loading ? (
+          <ActivityIndicator color={spinner} />
+        ) : (
+          <Text
+            style={[
+              size === 'sm' ? styles.textSmall : styles.text,
+              { color: text },
+              textStyle,
+            ]}
+          >
+            {label}
+          </Text>
+        )}
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -153,16 +211,15 @@ const styles = StyleSheet.create({
   base: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing[10],
+    paddingHorizontal: spacing[16],
+    paddingVertical: spacing[8],
   },
   text: {
-    ...typography.body,
-    fontWeight: '600',
+    ...typography.headline,
     textAlign: 'center',
   },
   textSmall: {
-    ...typography.small,
-    fontWeight: '600',
+    ...typography.subheadStrong,
     textAlign: 'center',
   },
   pressed: {

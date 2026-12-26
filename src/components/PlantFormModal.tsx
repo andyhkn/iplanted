@@ -3,7 +3,7 @@ import {
   Alert,
   Keyboard,
   KeyboardAvoidingView,
-  Pressable,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,6 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
+import { SymbolView } from 'expo-symbols';
+import * as Haptics from 'expo-haptics';
 
 import type { PlantCandidate, PlantRecord } from '../domain/plant';
 import {
@@ -23,6 +25,7 @@ import {
 } from '../domain/pollination';
 import { hasIdentificationField } from '../domain/validation';
 import {
+  formatDisplayDate,
   formatLocalDate,
   parseLocalDate,
   todayLocalDate,
@@ -30,7 +33,7 @@ import {
 import { useTheme } from '../theme/ThemeProvider';
 import { useTextScale } from '../theme/useTextScale';
 import {
-  radii,
+  MIN_TOUCH_TARGET,
   spacing,
   tabularNums,
   typography,
@@ -50,6 +53,8 @@ import {
 import SearchablePicker from './SearchablePicker';
 import SeasonalActivitiesSelector from './SeasonalActivitiesSelector';
 import Button from './ui/Button';
+import Card from './ui/Card';
+import ListRow from './ui/ListRow';
 import ModalHeader from './ui/ModalHeader';
 import ModalScreen from './ui/ModalScreen';
 import SectionHeader from './ui/SectionHeader';
@@ -76,10 +81,23 @@ export interface PlantFormModalProps {
   onSave: (values: PlantFormValues) => Promise<void>;
 }
 
+/** Medium tap feedback for a completed save. iOS only, and never throws. */
+function fireSaveHaptic() {
+  if (Platform.OS !== 'ios') {
+    return;
+  }
+  try {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  } catch {
+    // Haptics are a nicety; a missing taptic engine must not break a save.
+  }
+}
+
 export default function PlantFormModal(props: PlantFormModalProps) {
   const { mode, candidate, plant, onClose, onSave } = props;
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const theme = useTheme();
+  const { colors } = theme;
   const { isAccessibilityText } = useTextScale();
 
   const [category, setCategory] = useState<string | null>(
@@ -175,6 +193,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
     if (!canSave) {
       return;
     }
+    fireSaveHaptic();
     setSaving(true);
     setError(null);
     try {
@@ -207,46 +226,13 @@ export default function PlantFormModal(props: PlantFormModalProps) {
     }
   }
 
-  const dateButtons = (
-    <View style={[styles.row, isAccessibilityText && styles.rowStacked]}>
-      <Button
-        label="Set Today"
-        variant="secondary"
-        size="sm"
-        onPress={() => setPlantedDate(todayLocalDate())}
-        style={styles.smallButton}
-      />
-      <Button
-        label="Choose Date"
-        variant="secondary"
-        size="sm"
-        onPress={() => {
-          Keyboard.dismiss();
-          setDateOpen(true);
-        }}
-        style={styles.smallButton}
-      />
-      {plantedDate !== null ? (
-        <Button
-          label="Clear"
-          variant="neutral"
-          size="sm"
-          bordered
-          onPress={() => setPlantedDate(null)}
-          style={styles.smallButton}
-        />
-      ) : null}
-    </View>
-  );
+  function openDatePanel() {
+    Keyboard.dismiss();
+    setDateOpen(true);
+  }
 
   const datePanelButtons = (
-    <View
-      style={[
-        styles.row,
-        styles.datePanelButtons,
-        isAccessibilityText && styles.rowStacked,
-      ]}
-    >
+    <View style={[styles.row, isAccessibilityText && styles.rowStacked]}>
       <Button
         label="Set Today"
         variant="secondary"
@@ -277,19 +263,15 @@ export default function PlantFormModal(props: PlantFormModalProps) {
 
   function renderDatePanel() {
     return (
-      <View style={styles.panel}>
-        <ModalHeader
-          title="Planted date"
-          onBack={() => setDateOpen(false)}
-          style={styles.headerSpacer}
-        />
+      <View style={styles.flex}>
+        <ModalHeader title="Planted date" onBack={() => setDateOpen(false)} />
 
         <ScrollView
           style={styles.flex}
           contentContainerStyle={[
             styles.dateScroll,
             isAccessibilityText && {
-              paddingBottom: insets.bottom + spacing[20],
+              paddingBottom: insets.bottom + spacing[24],
             },
           ]}
         >
@@ -297,25 +279,64 @@ export default function PlantFormModal(props: PlantFormModalProps) {
             value={selectedDate}
             mode="date"
             display="inline"
+            accentColor={colors.primary}
+            themeVariant={theme.colorScheme}
             onChange={handleDateChange}
             style={styles.datePicker}
           />
 
-          <Text style={[styles.selectedDate, { color: colors.textPrimary }]}>
-            {plantedDate !== null ? plantedDate : 'Unknown'}
-          </Text>
-
           {/* At accessibility sizes the buttons scroll with the panel so the
               date picker keeps usable height. */}
-          {isAccessibilityText ? datePanelButtons : null}
+          {isAccessibilityText ? (
+            <View style={styles.datePanelButtonsInline}>
+              {datePanelButtons}
+            </View>
+          ) : null}
         </ScrollView>
 
         {!isAccessibilityText ? (
-          <View style={{ paddingBottom: insets.bottom + spacing[14] }}>
+          <View
+            style={[
+              styles.dateFooter,
+              { paddingBottom: insets.bottom + spacing[12] },
+            ]}
+          >
             {datePanelButtons}
           </View>
         ) : null}
       </View>
+    );
+  }
+
+  function renderInlineInput(options: {
+    label: string;
+    value: string;
+    onChangeText: (text: string) => void;
+    placeholder: string;
+    accessibilityLabel: string;
+    autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
+    last?: boolean;
+  }) {
+    return (
+      <ListRow last={options.last}>
+        <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
+          {options.label}
+        </Text>
+        <TextInput
+          value={options.value}
+          onChangeText={options.onChangeText}
+          placeholder={options.placeholder}
+          placeholderTextColor={colors.textMuted}
+          accessibilityLabel={options.accessibilityLabel}
+          autoCapitalize={options.autoCapitalize ?? 'words'}
+          autoCorrect={false}
+          returnKeyType="done"
+          clearButtonMode="while-editing"
+          editable={!saving}
+          textAlign="right"
+          style={[styles.inlineInput, { color: colors.textPrimary }]}
+        />
+      </ListRow>
     );
   }
 
@@ -433,74 +454,86 @@ export default function PlantFormModal(props: PlantFormModalProps) {
             />
           </View>
         ) : dateOpen ? (
-          <View style={styles.flex}>{renderDatePanel()}</View>
+          renderDatePanel()
         ) : (
           <>
             <ModalHeader
               title={mode === 'create' ? 'Add plant' : 'Edit plant'}
-              style={styles.headerSpacer}
+              leftLabel="Cancel"
+              onLeft={requestClose}
+              rightLabel="Save"
+              onRight={() => void save()}
+              rightDisabled={!canSave}
+              rightLoading={saving}
             />
 
             <ScrollView
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.form}
             >
-              <SectionHeader title="Name" style={styles.sectionTitle} />
-
-              <Text style={[styles.label, { color: colors.textSecondary }]}>
-                Category
-              </Text>
-              <SelectField
-                value={category}
-                placeholder="Choose a category"
-                accessibilityLabel="Category"
-                onPress={() => {
-                  Keyboard.dismiss();
-                  setPicker('category');
-                }}
-              />
-
-              <Text style={[styles.label, { color: colors.textSecondary }]}>
-                Common name
-              </Text>
-              <SelectField
-                value={speciesCommon}
-                placeholder="Choose a common name"
-                accessibilityLabel="Common name"
-                onPress={() => {
-                  Keyboard.dismiss();
-                  setPicker('species');
-                }}
-              />
-              {speciesClearedNotice !== null ? (
-                <Text style={[styles.notice, { color: colors.warningText }]}>
-                  {speciesClearedNotice}
+              {error !== null ? (
+                <Text style={[styles.error, { color: colors.destructive }]}>
+                  {error}
                 </Text>
               ) : null}
 
-              <Text style={[styles.label, { color: colors.textSecondary }]}>
-                Variety
-              </Text>
-              <TextInput
-                value={variety}
-                onChangeText={(text) => {
-                  setVariety(text);
-                  setError(null);
-                }}
-                placeholder="For example: Braeburn"
-                placeholderTextColor={colors.textMuted}
-                accessibilityLabel="Variety"
-                autoCapitalize="words"
-                autoCorrect={false}
-                returnKeyType="done"
-                clearButtonMode="while-editing"
-                editable={!saving}
-                style={[
-                  styles.input,
-                  { borderColor: colors.borderInput, color: colors.textPrimary },
-                ]}
-              />
-              <Text style={[styles.hint, { color: colors.textMuted }]}>
+              <SectionHeader title="Name" style={styles.sectionTitle} />
+              <Card>
+                <ListRow style={styles.selectRow}>
+                  <SelectField
+                    label="Category"
+                    value={category}
+                    placeholder="Choose a category"
+                    accessibilityLabel="Category"
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      setPicker('category');
+                    }}
+                    style={styles.flex}
+                  />
+                </ListRow>
+                <ListRow style={styles.selectRow}>
+                  <SelectField
+                    label="Common name"
+                    value={speciesCommon}
+                    placeholder="Choose a common name"
+                    accessibilityLabel="Common name"
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      setPicker('species');
+                    }}
+                    style={styles.flex}
+                  />
+                </ListRow>
+                <ListRow last>
+                  <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
+                    Variety
+                  </Text>
+                  <TextInput
+                    value={variety}
+                    onChangeText={(text) => {
+                      setVariety(text);
+                      setError(null);
+                    }}
+                    placeholder="For example: Braeburn"
+                    placeholderTextColor={colors.textMuted}
+                    accessibilityLabel="Variety"
+                    autoCapitalize="words"
+                    autoCorrect={false}
+                    returnKeyType="done"
+                    clearButtonMode="while-editing"
+                    editable={!saving}
+                    textAlign="right"
+                    style={[styles.inlineInput, { color: colors.textPrimary }]}
+                  />
+                </ListRow>
+              </Card>
+              {speciesClearedNotice !== null ? (
+                <Text style={[styles.note, { color: colors.warning }]}>
+                  {speciesClearedNotice}
+                </Text>
+              ) : null}
+              <Text style={[styles.note, { color: colors.textMuted }]}>
                 At least one of category, common name or variety is required.
               </Text>
 
@@ -508,185 +541,127 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                 title="Planted date"
                 style={styles.sectionTitle}
               />
-              <View
-                style={[
-                  styles.dateRow,
-                  {
-                    borderColor: colors.borderControl,
-                    backgroundColor: colors.surfaceSubtle,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.dateValue,
-                    { color: colors.textPrimary },
-                    tabularNums,
-                  ]}
+              <Card>
+                <ListRow
+                  last
+                  accessibilityLabel={`Planted on ${
+                    plantedDate !== null
+                      ? formatDisplayDate(plantedDate)
+                      : 'Unknown'
+                  }`}
+                  onPress={openDatePanel}
                 >
-                  {plantedDate !== null ? plantedDate : 'Unknown'}
-                </Text>
-              </View>
-              <View style={styles.dateButtonsWrap}>{dateButtons}</View>
+                  <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
+                    Planted on
+                  </Text>
+                  <Text
+                    numberOfLines={2}
+                    style={[
+                      styles.rowValue,
+                      {
+                        color:
+                          plantedDate !== null
+                            ? colors.textSecondary
+                            : colors.textMuted,
+                      },
+                      tabularNums,
+                    ]}
+                  >
+                    {plantedDate !== null
+                      ? formatDisplayDate(plantedDate)
+                      : 'Unknown'}
+                  </Text>
+                  <SymbolView
+                    name="chevron.right"
+                    size={14}
+                    weight="semibold"
+                    tintColor={colors.textMuted}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no"
+                  />
+                </ListRow>
+              </Card>
 
               <SectionHeader
                 title="Seasonal activities"
                 style={styles.sectionTitle}
               />
-              <Text style={[styles.hint, { color: colors.textMuted }]}>
-                Track an activity by tapping to select the month it occurs.
-              </Text>
-              <View style={styles.activities}>
+              <Card>
                 <SeasonalActivitiesSelector
                   activities={activities}
                   onChange={setActivities}
                   disabled={saving}
                 />
-              </View>
+              </Card>
+              <Text style={[styles.note, { color: colors.textMuted }]}>
+                Track an activity by tapping to select the month it occurs.
+              </Text>
 
               <SectionHeader
                 title="Other details"
                 style={styles.sectionTitle}
               />
+              <Card>
+                <ListRow style={styles.selectRow}>
+                  <SelectField
+                    label="Pollination type"
+                    value={pollinationType}
+                    placeholder="Unknown"
+                    accessibilityLabel="Pollination type"
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      setPicker('pollination');
+                    }}
+                    style={styles.flex}
+                  />
+                </ListRow>
 
-              <Text style={[styles.label, { color: colors.textSecondary }]}>
-                Pollination type
-              </Text>
-              <SelectField
-                value={pollinationType}
-                placeholder="Unknown"
-                showChange
-                accessibilityLabel="Pollination type"
-                onPress={() => {
-                  Keyboard.dismiss();
-                  setPicker('pollination');
-                }}
-              />
+                {pollinationType === 'Other'
+                  ? renderInlineInput({
+                      label: 'Other description',
+                      value: pollinationTypeOther,
+                      onChangeText: setPollinationTypeOther,
+                      placeholder: 'For example: Needs a pear nearby',
+                      accessibilityLabel: 'Other pollination description',
+                      autoCapitalize: 'sentences',
+                    })
+                  : null}
 
-              {pollinationType === 'Other' ? (
-                <>
-                  <Text style={[styles.label, { color: colors.textSecondary }]}>
-                    Other pollination description
+                {renderInlineInput({
+                  label: 'Pollination group',
+                  value: pollinationGroup,
+                  onChangeText: setPollinationGroup,
+                  placeholder: 'For example: 1, 2, A or B',
+                  accessibilityLabel: 'Pollination group',
+                  autoCapitalize: 'characters',
+                })}
+
+                {renderInlineInput({
+                  label: 'Rootstock',
+                  value: rootstock,
+                  onChangeText: setRootstock,
+                  placeholder: 'For example: M9',
+                  accessibilityLabel: 'Rootstock',
+                })}
+
+                <View style={styles.notesRow}>
+                  <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
+                    Notes
                   </Text>
                   <TextInput
-                    value={pollinationTypeOther}
-                    onChangeText={setPollinationTypeOther}
-                    placeholder="For example: Needs a pear nearby"
+                    value={notes}
+                    onChangeText={setNotes}
+                    placeholder="Anything you want to remember"
                     placeholderTextColor={colors.textMuted}
-                    accessibilityLabel="Other pollination description"
-                    autoCapitalize="sentences"
-                    autoCorrect={false}
-                    returnKeyType="done"
-                    clearButtonMode="while-editing"
+                    accessibilityLabel="Notes"
+                    multiline
+                    textAlignVertical="top"
                     editable={!saving}
-                    style={[
-                      styles.input,
-                      {
-                        borderColor: colors.borderInput,
-                        color: colors.textPrimary,
-                      },
-                    ]}
+                    style={[styles.notesInput, { color: colors.textPrimary }]}
                   />
-                </>
-              ) : null}
-
-              <Text style={[styles.label, { color: colors.textSecondary }]}>
-                Pollination group
-              </Text>
-              <TextInput
-                value={pollinationGroup}
-                onChangeText={setPollinationGroup}
-                placeholder="For example: 1, 2, A or B"
-                placeholderTextColor={colors.textMuted}
-                accessibilityLabel="Pollination group"
-                autoCapitalize="characters"
-                autoCorrect={false}
-                returnKeyType="done"
-                clearButtonMode="while-editing"
-                editable={!saving}
-                style={[
-                  styles.input,
-                  { borderColor: colors.borderInput, color: colors.textPrimary },
-                ]}
-              />
-
-              <Text style={[styles.label, { color: colors.textSecondary }]}>
-                Rootstock
-              </Text>
-              <TextInput
-                value={rootstock}
-                onChangeText={setRootstock}
-                placeholder="For example: M9"
-                placeholderTextColor={colors.textMuted}
-                accessibilityLabel="Rootstock"
-                autoCapitalize="words"
-                autoCorrect={false}
-                returnKeyType="done"
-                clearButtonMode="while-editing"
-                editable={!saving}
-                style={[
-                  styles.input,
-                  { borderColor: colors.borderInput, color: colors.textPrimary },
-                ]}
-              />
-
-              <Text style={[styles.label, { color: colors.textSecondary }]}>
-                Notes
-              </Text>
-              <TextInput
-                value={notes}
-                onChangeText={setNotes}
-                placeholder="Anything you want to remember"
-                placeholderTextColor={colors.textMuted}
-                accessibilityLabel="Notes"
-                multiline
-                textAlignVertical="top"
-                editable={!saving}
-                style={[
-                  styles.input,
-                  styles.multiline,
-                  { borderColor: colors.borderInput, color: colors.textPrimary },
-                ]}
-              />
+                </View>
+              </Card>
             </ScrollView>
-
-            <View
-              style={[
-                styles.footer,
-                { borderTopColor: colors.borderDivider },
-                { paddingBottom: insets.bottom + spacing[14] },
-              ]}
-            >
-              {error !== null ? (
-                <Text style={[styles.error, { color: colors.destructive }]}>
-                  {error}
-                </Text>
-              ) : null}
-              <View
-                style={[
-                  styles.footerRow,
-                  isAccessibilityText && styles.rowStacked,
-                ]}
-              >
-                <Button
-                  label="Cancel"
-                  variant="neutral"
-                  size="lg"
-                  disabled={saving}
-                  onPress={requestClose}
-                  style={styles.saveButton}
-                />
-                <Button
-                  label={mode === 'create' ? 'Save plant' : 'Save changes'}
-                  variant="primary"
-                  size="lg"
-                  loading={saving}
-                  disabled={!canSave}
-                  onPress={() => void save()}
-                  style={styles.saveButton}
-                />
-              </View>
-            </View>
           </>
         )}
       </KeyboardAvoidingView>
@@ -698,77 +673,70 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  panel: {
-    flex: 1,
-  },
-  headerSpacer: {
-    marginBottom: spacing[8],
-  },
   form: {
-    paddingHorizontal: spacing[20],
-    paddingBottom: spacing[16],
-  },
-  label: {
-    ...typography.bodySmallStrong,
-    marginTop: spacing[14],
-    marginBottom: spacing[6],
-  },
-  hint: {
-    ...typography.footnote,
-    marginTop: spacing[6],
-  },
-  notice: {
-    ...typography.footnote,
-    marginTop: spacing[6],
+    paddingHorizontal: spacing[16],
+    paddingBottom: spacing[32],
   },
   sectionTitle: {
     marginTop: spacing[24],
   },
-  activities: {
-    marginTop: spacing[10],
+  selectRow: {
+    paddingVertical: 0,
+  },
+  rowLabel: {
+    ...typography.body,
+    flexShrink: 0,
+    marginRight: spacing[12],
+  },
+  rowValue: {
+    flex: 1,
+    ...typography.body,
+    textAlign: 'right',
+    marginRight: spacing[8],
+  },
+  inlineInput: {
+    flex: 1,
+    minHeight: MIN_TOUCH_TARGET,
+    paddingVertical: 0,
+    ...typography.body,
+  },
+  note: {
+    ...typography.footnote,
+    marginTop: spacing[8],
+    marginLeft: spacing[4],
+    marginRight: spacing[4],
+  },
+  error: {
+    ...typography.subhead,
+    marginTop: spacing[16],
+    marginBottom: spacing[8],
+    textAlign: 'center',
+  },
+  notesRow: {
+    paddingHorizontal: spacing[16],
+    paddingTop: spacing[12],
+    paddingBottom: spacing[12],
+  },
+  notesInput: {
+    minHeight: 112,
+    marginTop: spacing[8],
+    paddingTop: spacing[12],
+    paddingBottom: spacing[12],
+    ...typography.body,
   },
   dateScroll: {
     paddingBottom: spacing[8],
   },
-  dateButtonsWrap: {
-    marginTop: spacing[8],
-  },
-  datePanelButtons: {
-    marginTop: spacing[8],
-    paddingHorizontal: spacing[20],
-  },
-  input: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderRadius: radii[10],
-    paddingHorizontal: spacing[12],
-    paddingVertical: spacing[8],
-    ...typography.bodyLarge,
-  },
-  multiline: {
-    minHeight: 110,
-    paddingTop: spacing[12],
-    paddingBottom: spacing[12],
-  },
-  dateRow: {
-    minHeight: 48,
-    marginTop: spacing[12],
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderRadius: radii[10],
-    paddingHorizontal: spacing[12],
-    paddingVertical: spacing[8],
-  },
-  dateValue: {
-    ...typography.bodyLarge,
-  },
   datePicker: {
     alignSelf: 'center',
   },
-  selectedDate: {
-    ...typography.body,
-    textAlign: 'center',
-    marginVertical: spacing[10],
+  datePanelButtonsInline: {
+    marginTop: spacing[16],
+    paddingHorizontal: spacing[16],
+  },
+  dateFooter: {
+    paddingTop: spacing[8],
+    paddingHorizontal: spacing[16],
   },
   row: {
     flexDirection: 'row',
@@ -778,23 +746,6 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
   },
   smallButton: {
-    flex: 1,
-  },
-  footer: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: spacing[10],
-    paddingHorizontal: spacing[20],
-  },
-  error: {
-    ...typography.small,
-    marginBottom: spacing[8],
-    textAlign: 'center',
-  },
-  footerRow: {
-    flexDirection: 'row',
-    gap: spacing[10],
-  },
-  saveButton: {
     flex: 1,
   },
 });

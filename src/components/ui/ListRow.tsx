@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
-import { PRESSED_OPACITY, spacing } from '../../theme/tokens';
+import { MIN_TOUCH_TARGET, PRESSED_OPACITY, spacing } from '../../theme/tokens';
 
 export interface ListRowProps {
   children: ReactNode;
@@ -39,8 +39,10 @@ export default function ListRow({
   const { colors } = useTheme();
   const rowStyle = [
     styles.row,
-    { borderBottomColor: colors.borderDivider },
-    last && styles.last,
+    {
+      borderBottomColor: colors.borderHairline,
+      borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
+    },
     selected && { backgroundColor: colors.primaryTint },
     style,
   ];
@@ -71,12 +73,8 @@ const styles = StyleSheet.create({
     minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing[12],
-    paddingVertical: spacing[8],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  last: {
-    borderBottomWidth: 0,
+    paddingHorizontal: spacing[16],
+    paddingVertical: spacing[12],
   },
   pressed: {
     opacity: PRESSED_OPACITY,

@@ -15,7 +15,7 @@ export interface ModalScreenProps {
 
 /**
  * Shared full-screen modal shell: safe-area top padding, the slide animation
- * (or none with Reduce Motion) and the page background colour.
+ * (or none with Reduce Motion) and the themed page background colour.
  */
 export default function ModalScreen({
   children,

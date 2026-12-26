@@ -6,13 +6,15 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 
 import { useTheme } from '../theme/ThemeProvider';
-import { spacing, typography } from '../theme/tokens';
-import Button from './ui/Button';
+import { radii, spacing, tabularNums, typography } from '../theme/tokens';
+import Card from './ui/Card';
 import ListRow from './ui/ListRow';
+import ModalHeader from './ui/ModalHeader';
 import ModalScreen from './ui/ModalScreen';
+import SectionHeader from './ui/SectionHeader';
 
 export interface SettingsModalProps {
   plantCount: number;
@@ -21,6 +23,23 @@ export interface SettingsModalProps {
   onExport: () => void;
   onImport: () => void;
   onClose: () => void;
+  /** Development only: open the design token preview. */
+  onOpenDesignPreview?: () => void;
+}
+
+function IconWell({ name }: { name: SymbolViewProps['name'] }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.iconWell, { backgroundColor: colors.primaryTint }]}>
+      <SymbolView
+        name={name}
+        size={18}
+        tintColor={colors.primary}
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+      />
+    </View>
+  );
 }
 
 export default function SettingsModal(props: SettingsModalProps) {
@@ -31,54 +50,54 @@ export default function SettingsModal(props: SettingsModalProps) {
     onExport,
     onImport,
     onClose,
+    onOpenDesignPreview,
   } = props;
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const busy = isExporting || isImporting;
 
   return (
-    <ModalScreen onRequestClose={onClose} topSpacing={spacing[16]}>
-      <View style={styles.header}>
-        <Text
-          accessibilityRole="header"
-          style={[styles.heading, { color: colors.textHeading }]}
-        >
-          More
-        </Text>
-        <Text style={[styles.subheading, { color: colors.textMuted }]}>
-          {plantCount === 1 ? '1 plant saved' : `${plantCount} plants saved`}{' '}
-          on this device
-        </Text>
-      </View>
+    <ModalScreen onRequestClose={onClose} topSpacing={spacing[8]}>
+      <ModalHeader
+        title="More"
+        leftLabel="Close"
+        onLeft={onClose}
+        rightLabel="Done"
+        onRight={onClose}
+      />
 
-      <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
-        <View
-          style={[
-            styles.section,
-            { borderColor: colors.borderDivider },
-          ]}
-        >
+      <Text
+        style={[
+          styles.subheading,
+          { color: colors.textMuted },
+          tabularNums,
+        ]}
+      >
+        {plantCount === 1 ? '1 plant saved' : `${plantCount} plants saved`} on
+        this device
+      </Text>
+
+      <ScrollView
+        style={styles.body}
+        contentContainerStyle={[
+          styles.bodyContent,
+          { paddingBottom: insets.bottom + spacing[24] },
+        ]}
+      >
+        <SectionHeader title="Backup & restore" style={styles.sectionTitle} />
+        <Card>
           <ListRow
-            last
             disabled={busy}
             accessibilityLabel="Export plant data as CSV"
             onPress={onExport}
-            style={[styles.row, { borderTopWidth: 0 }]}
           >
-            <SymbolView
-              name="square.and.arrow.up"
-              size={22}
-              tintColor={colors.primary}
-              style={styles.rowIcon}
-              accessibilityElementsHidden
-              importantForAccessibility="no"
-            />
+            <IconWell name="square.and.arrow.up" />
             <View style={styles.rowText}>
               <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
                 Export plant data (CSV)
               </Text>
               <Text style={[styles.rowHint, { color: colors.textMuted }]}>
-                Save a copy of every plant and its seasonal activities…
+                Share a spreadsheet backup of all plants and schedules.
               </Text>
             </View>
             {isExporting ? (
@@ -86,7 +105,8 @@ export default function SettingsModal(props: SettingsModalProps) {
             ) : (
               <SymbolView
                 name="chevron.right"
-                size={16}
+                size={14}
+                weight="semibold"
                 tintColor={colors.textMuted}
                 accessibilityElementsHidden
                 importantForAccessibility="no"
@@ -95,25 +115,18 @@ export default function SettingsModal(props: SettingsModalProps) {
           </ListRow>
 
           <ListRow
+            last
             disabled={busy}
             accessibilityLabel="Import plant data from a CSV file"
             onPress={onImport}
-            style={[styles.row, { borderTopColor: colors.borderDivider }]}
           >
-            <SymbolView
-              name="square.and.arrow.down"
-              size={22}
-              tintColor={colors.primary}
-              style={styles.rowIcon}
-              accessibilityElementsHidden
-              importantForAccessibility="no"
-            />
+            <IconWell name="square.and.arrow.down" />
             <View style={styles.rowText}>
               <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
                 Import plant data (CSV)
               </Text>
               <Text style={[styles.rowHint, { color: colors.textMuted }]}>
-                Replaces every plant on this device with the plants in the file.
+                Replace all plants on this device with a CSV backup.
               </Text>
             </View>
             {isImporting ? (
@@ -121,69 +134,98 @@ export default function SettingsModal(props: SettingsModalProps) {
             ) : (
               <SymbolView
                 name="chevron.right"
-                size={16}
+                size={14}
+                weight="semibold"
                 tintColor={colors.textMuted}
                 accessibilityElementsHidden
                 importantForAccessibility="no"
               />
             )}
           </ListRow>
-        </View>
-      </ScrollView>
+        </Card>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + spacing[14] }]}>
-        <Button label="Back to map" variant="neutral" size="lg" onPress={onClose} />
-      </View>
+        <SectionHeader title="On-device storage" style={styles.sectionTitle} />
+        <Card>
+          <View style={styles.infoBody}>
+            <Text style={[styles.infoText, { color: colors.textSecondary }]}>
+              Your plant records live on this phone only. Deleting the app erases
+              them. Export a CSV now and then to keep a safe backup.
+            </Text>
+          </View>
+        </Card>
+
+        {__DEV__ && onOpenDesignPreview !== undefined ? (
+          <>
+            <SectionHeader title="Developer" style={styles.sectionTitle} />
+            <Card>
+              <ListRow
+                last
+                onPress={onOpenDesignPreview}
+                accessibilityLabel="Open the design system preview"
+              >
+                <IconWell name="paintpalette" />
+                <View style={styles.rowText}>
+                  <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
+                    Design system preview
+                  </Text>
+                </View>
+                <SymbolView
+                  name="chevron.right"
+                  size={14}
+                  weight="semibold"
+                  tintColor={colors.textMuted}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                />
+              </ListRow>
+            </Card>
+          </>
+        ) : null}
+      </ScrollView>
     </ModalScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    marginBottom: spacing[18],
-    paddingHorizontal: spacing[20],
-  },
-  heading: {
-    ...typography.display,
-  },
   subheading: {
+    ...typography.subhead,
+    paddingHorizontal: spacing[16],
     marginTop: spacing[4],
-    ...typography.bodySmall,
+    marginBottom: spacing[16],
   },
   body: {
     flex: 1,
   },
   bodyContent: {
-    paddingHorizontal: spacing[20],
-    paddingBottom: spacing[20],
+    paddingHorizontal: spacing[16],
   },
-  section: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+  sectionTitle: {
+    marginTop: spacing[16],
   },
-  row: {
-    minHeight: 60,
-    gap: spacing[12],
-    paddingVertical: spacing[12],
-    paddingHorizontal: 0,
-    borderBottomWidth: 0,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  rowIcon: {
-    width: spacing[28],
+  iconWell: {
+    width: 32,
+    height: 32,
+    borderRadius: radii.control,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing[12],
   },
   rowText: {
     flex: 1,
+    paddingRight: spacing[8],
   },
   rowLabel: {
-    ...typography.bodyLarge,
+    ...typography.body,
   },
   rowHint: {
-    marginTop: spacing[3],
-    ...typography.footnoteMuted,
+    marginTop: spacing[4],
+    ...typography.footnote,
   },
-  footer: {
-    paddingTop: spacing[8],
-    paddingHorizontal: spacing[20],
+  infoBody: {
+    paddingHorizontal: spacing[16],
+    paddingVertical: spacing[16],
+  },
+  infoText: {
+    ...typography.footnote,
   },
 });

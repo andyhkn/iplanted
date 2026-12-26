@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
+  formatDisplayDate,
   formatLocalDate,
   isValidLocalDate,
   parseLocalDate,
@@ -57,4 +58,16 @@ test('todayLocalDate uses the injected local clock', () => {
     todayLocalDate(new Date(2026, 11, 24, 23, 59, 0)),
     '2026-12-24',
   );
+});
+
+test('formatDisplayDate reads a stored date as words', () => {
+  assert.equal(formatDisplayDate('2026-12-27'), '27 Dec 2026');
+  assert.equal(formatDisplayDate('2026-01-01'), '1 Jan 2026');
+  assert.equal(formatDisplayDate('2026-12-31'), '31 Dec 2026');
+});
+
+test('formatDisplayDate returns an invalid value unchanged', () => {
+  for (const value of ['', 'Unknown', '2026-02-30', '27/12/2026', '2026-1-5']) {
+    assert.equal(formatDisplayDate(value), value);
+  }
 });

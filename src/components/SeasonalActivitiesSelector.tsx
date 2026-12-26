@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -8,6 +9,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SymbolView } from 'expo-symbols';
+import * as Haptics from 'expo-haptics';
 
 import {
   ACTIVITY_LABELS,
@@ -20,9 +22,11 @@ import {
 import { useTheme } from '../theme/ThemeProvider';
 import { useTextScale } from '../theme/useTextScale';
 import {
+  MIN_TOUCH_TARGET,
   PRESSED_OPACITY,
   radii,
   spacing,
+  tabularNums,
   typography,
 } from '../theme/tokens';
 import { ACTIVITY_SYMBOLS } from './activitySymbols';
@@ -34,16 +38,29 @@ export interface SeasonalActivitiesSelectorProps {
   disabled?: boolean;
 }
 
+/** Light tap feedback on a month cell. iOS only, and never throws. */
+function fireLightHaptic() {
+  if (Platform.OS !== 'ios') {
+    return;
+  }
+  try {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  } catch {
+    // Haptics are a nicety; a missing taptic engine must not break a tap.
+  }
+}
+
 /**
- * Six collapsed activity rows. Tapping a row opens a grid of months for that
- * one activity; only one grid is open at a time. The grid keeps 4 columns at
- * default text size and widens the cells as Dynamic Type grows.
+ * Six collapsed activity rows inside one card. Tapping a row opens a calm
+ * month grid for that one activity; only one grid is open at a time. The grid
+ * keeps 4 columns at default text size and widens the cells as Dynamic Type
+ * grows.
  */
 export default function SeasonalActivitiesSelector(
   props: SeasonalActivitiesSelectorProps,
 ) {
   const { activities, onChange, disabled = false } = props;
-  const { colors, overlay } = useTheme();
+  const { colors } = useTheme();
   const { isLargeText, isAccessibilityText } = useTextScale();
   const [expanded, setExpanded] = useState<ActivityType | null>(null);
 
@@ -54,6 +71,7 @@ export default function SeasonalActivitiesSelector(
       : styles.cellQuarter;
 
   function toggleMonth(type: ActivityType, month: number) {
+    fireLightHaptic();
     const current = activities[type];
     const next = current.includes(month)
       ? current.filter((value) => value !== month)
@@ -66,10 +84,12 @@ export default function SeasonalActivitiesSelector(
       {ACTIVITY_TYPES.map((type) => {
         const isOpen = expanded === type;
         const months = activities[type];
+        const earthWell = type === 'spray' || type === 'harvest';
         return (
           <View key={type}>
             <ListRow
               disabled={disabled}
+              last={isOpen}
               accessibilityState={{ expanded: isOpen }}
               accessibilityLabel={
                 months.length > 0
@@ -77,39 +97,69 @@ export default function SeasonalActivitiesSelector(
                   : `${ACTIVITY_LABELS[type]}, no months chosen`
               }
               onPress={() => setExpanded(isOpen ? null : type)}
-              last={isOpen}
-              style={styles.row}
             >
-              <SymbolView
-                name={ACTIVITY_SYMBOLS[type]}
-                size={20}
-                tintColor={colors.primary}
-                style={styles.icon}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              />
+              <View
+                style={[
+                  styles.iconWell,
+                  {
+                    backgroundColor: earthWell
+                      ? colors.earthTint
+                      : colors.primaryTint,
+                  },
+                ]}
+              >
+                <SymbolView
+                  name={ACTIVITY_SYMBOLS[type]}
+                  size={16}
+                  tintColor={colors.primary}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                />
+              </View>
+
               <View style={styles.rowText}>
-                <Text style={[styles.rowLabel, { color: colors.textSecondary }]}>
+                <Text
+                  style={[styles.rowLabel, { color: colors.textPrimary }]}
+                >
                   {ACTIVITY_LABELS[type]}
                 </Text>
                 {months.length > 0 ? (
-                  <Text style={[styles.rowSummary, { color: colors.textMuted }]}>
-                    {formatMonthSummary(months)}
-                  </Text>
+                  <View style={styles.pillRow}>
+                    {months.map((month) => (
+                      <View
+                        key={month}
+                        style={[
+                          styles.pill,
+                          { backgroundColor: colors.primaryTint },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.pillText,
+                            { color: colors.primary },
+                            tabularNums,
+                          ]}
+                        >
+                          {MONTH_SHORT_LABELS[month - 1]}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
                 ) : null}
               </View>
-              <Text style={[styles.chevron, { color: colors.primary }]}>
-                {isOpen ? 'Hide' : 'Change'}
-              </Text>
+
+              <SymbolView
+                name={isOpen ? 'chevron.down' : 'chevron.right'}
+                size={14}
+                weight="semibold"
+                tintColor={colors.textMuted}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
             </ListRow>
 
             {isOpen ? (
-              <View
-                style={[
-                  styles.grid,
-                  { borderBottomColor: colors.borderDivider },
-                ]}
-              >
+              <View style={styles.grid}>
                 {MONTH_SHORT_LABELS.map((label, index) => {
                   const month = index + 1;
                   const selected = months.includes(month);
@@ -123,11 +173,12 @@ export default function SeasonalActivitiesSelector(
                         onPress={() => toggleMonth(type, month)}
                         style={({ pressed }) => [
                           styles.month,
-                          { borderColor: colors.borderControl },
-                          { backgroundColor: colors.surfaceSubtle },
-                          selected && {
-                            backgroundColor: colors.primary,
-                            borderColor: colors.primary,
+                          {
+                            backgroundColor: selected
+                              ? colors.primary
+                              : colors.surfaceElevated,
+                            borderWidth: selected ? 0 : StyleSheet.hairlineWidth,
+                            borderColor: colors.borderHairline,
                           },
                           pressed && styles.pressed,
                         ]}
@@ -135,8 +186,12 @@ export default function SeasonalActivitiesSelector(
                         <Text
                           style={[
                             styles.monthText,
-                            { color: colors.textSecondary },
-                            selected && { color: overlay.onDark },
+                            {
+                              color: selected
+                                ? colors.onPrimary
+                                : colors.textSecondary,
+                            },
+                            tabularNums,
                           ]}
                         >
                           {label}
@@ -155,11 +210,14 @@ export default function SeasonalActivitiesSelector(
 }
 
 const styles = StyleSheet.create({
-  row: {
-    paddingHorizontal: spacing[4],
-  },
-  icon: {
-    width: spacing[28],
+  iconWell: {
+    width: 30,
+    height: 30,
+    borderRadius: radii.control,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing[12],
+    flexShrink: 0,
   },
   rowText: {
     flex: 1,
@@ -167,24 +225,29 @@ const styles = StyleSheet.create({
   },
   rowLabel: {
     ...typography.body,
-    fontWeight: '600',
   },
-  rowSummary: {
-    ...typography.small,
-    marginTop: spacing[2],
+  pillRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing[4],
+    marginTop: spacing[4],
   },
-  chevron: {
-    ...typography.small,
-    fontWeight: '600',
+  pill: {
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing[8],
+    paddingVertical: 2,
+  },
+  pillText: {
+    ...typography.caption,
   },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    paddingBottom: spacing[10],
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing[8],
+    paddingBottom: spacing[12],
   },
   cell: {
-    padding: spacing[3],
+    padding: spacing[4],
   },
   cellQuarter: {
     width: '25%',
@@ -196,15 +259,13 @@ const styles = StyleSheet.create({
     width: '50%',
   },
   month: {
-    minHeight: 44,
-    borderRadius: radii[8],
-    borderWidth: 1,
+    minHeight: MIN_TOUCH_TARGET,
+    borderRadius: radii.control,
     alignItems: 'center',
     justifyContent: 'center',
   },
   monthText: {
-    ...typography.bodySmall,
-    fontWeight: '600',
+    ...typography.subheadStrong,
   },
   pressed: {
     opacity: PRESSED_OPACITY,

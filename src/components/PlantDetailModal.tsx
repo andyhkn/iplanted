@@ -9,16 +9,16 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
 
-import { getDisplayLabel, type PlantRecord } from '../domain/plant';
-import {
-  formatPollinationType,
-  isPollinationPopulated,
-} from '../domain/pollination';
+import { getDetailTitle, type PlantRecord } from '../domain/plant';
 import {
   ACTIVITY_LABELS,
   ACTIVITY_TYPES,
   formatMonthSummary,
 } from '../domain/activities';
+import {
+  formatPollinationType,
+  isPollinationPopulated,
+} from '../domain/pollination';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { ACTIVITY_SYMBOLS } from './activitySymbols';
 
@@ -64,6 +64,15 @@ export default function PlantDetailModal(props: PlantDetailModalProps) {
       ? []
       : ACTIVITY_TYPES.filter((type) => plant.activities[type].length > 0);
 
+  const showPollination =
+    plant !== null &&
+    isPollinationPopulated(plant.pollination_type, plant.pollination_type_other);
+  const showGroup = Boolean(plant?.pollination_group?.trim());
+  const showRootstock = Boolean(plant?.rootstock?.trim());
+  const showNotes = Boolean(plant?.notes?.trim());
+  const showOtherDetails =
+    showPollination || showGroup || showRootstock || showNotes;
+
   return (
     <Modal
       visible={plant !== null}
@@ -74,73 +83,16 @@ export default function PlantDetailModal(props: PlantDetailModalProps) {
       <View style={[styles.container, { paddingTop: insets.top + 16 }]}>
         {plant !== null ? (
           <>
-            <Text style={styles.heading}>{getDisplayLabel(plant)}</Text>
+            <Text style={styles.heading}>{getDetailTitle(plant)}</Text>
 
             <ScrollView
               style={styles.scroller}
               contentContainerStyle={styles.scroll}
             >
-              {plant.category ? (
-                <Section title="Identification">
-                  <Field label="Category" value={plant.category} />
-                  {plant.species_common ? (
-                    <Field
-                      label="Common species"
-                      value={plant.species_common}
-                    />
-                  ) : null}
-                  {plant.variety ? (
-                    <Field label="Variety" value={plant.variety} />
-                  ) : null}
-                </Section>
-              ) : plant.species_common || plant.variety ? (
-                <Section title="Identification">
-                  {plant.species_common ? (
-                    <Field
-                      label="Common species"
-                      value={plant.species_common}
-                    />
-                  ) : null}
-                  {plant.variety ? (
-                    <Field label="Variety" value={plant.variety} />
-                  ) : null}
-                </Section>
-              ) : null}
-
-              <Section title="Plant details">
-                {plant.planted_date ? (
-                  <Field label="Planted date" value={plant.planted_date} />
-                ) : null}
-                <Field
-                  label="Position"
-                  value={`${plant.latitude.toFixed(6)}, ${plant.longitude.toFixed(6)}`}
-                />
-                <Field
-                  label="Source"
-                  value={plant.location_source === 'gps' ? 'GPS' : 'Manual'}
-                />
-                {plant.accuracy_m !== null ? (
-                  <Field
-                    label="GPS accuracy"
-                    value={`about ${Math.round(plant.accuracy_m)} m`}
-                  />
-                ) : null}
-                {plant.rootstock ? (
-                  <Field label="Rootstock" value={plant.rootstock} />
-                ) : null}
-                {isPollinationPopulated(
-                  plant.pollination_type,
-                  plant.pollination_type_other,
-                ) ? (
-                  <Field
-                    label="Pollination type"
-                    value={formatPollinationType(
-                      plant.pollination_type,
-                      plant.pollination_type_other,
-                    )}
-                  />
-                ) : null}
-              </Section>
+              <Text style={styles.fieldLabel}>Planted date:</Text>
+              <Text style={styles.plantedDate}>
+                {plant.planted_date ?? 'Unknown'}
+              </Text>
 
               {savedActivities.length > 0 ? (
                 <Section title="Seasonal activities">
@@ -163,9 +115,29 @@ export default function PlantDetailModal(props: PlantDetailModalProps) {
                 </Section>
               ) : null}
 
-              {plant.notes ? (
-                <Section title="Notes">
-                  <Text style={styles.notes}>{plant.notes}</Text>
+              {showOtherDetails ? (
+                <Section title="Other details">
+                  {showPollination ? (
+                    <Field
+                      label="Pollination type"
+                      value={formatPollinationType(
+                        plant.pollination_type,
+                        plant.pollination_type_other,
+                      )}
+                    />
+                  ) : null}
+                  {showGroup ? (
+                    <Field
+                      label="Pollination group"
+                      value={plant.pollination_group ?? ''}
+                    />
+                  ) : null}
+                  {showRootstock ? (
+                    <Field label="Rootstock" value={plant.rootstock ?? ''} />
+                  ) : null}
+                  {showNotes ? (
+                    <Field label="Notes" value={plant.notes ?? ''} />
+                  ) : null}
                 </Section>
               ) : null}
             </ScrollView>
@@ -232,18 +204,20 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
-    paddingHorizontal: 22,
   },
   heading: {
-    fontSize: 28,
+    fontSize: 30,
+    lineHeight: 36,
     fontWeight: '700',
     color: '#1b2b1c',
-    marginBottom: 8,
+    paddingHorizontal: 22,
+    marginBottom: 10,
   },
   scroller: {
     flex: 1,
   },
   scroll: {
+    paddingHorizontal: 22,
     paddingBottom: 16,
   },
   section: {
@@ -268,9 +242,16 @@ const styles = StyleSheet.create({
   fieldValue: {
     fontSize: 17,
     color: '#222',
+    lineHeight: 23,
+  },
+  plantedDate: {
+    fontSize: 17,
+    color: '#222',
+    marginBottom: 4,
   },
   activityRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     minHeight: 36,
     paddingVertical: 4,
@@ -279,7 +260,9 @@ const styles = StyleSheet.create({
     width: 28,
   },
   activityLabel: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 110,
     fontSize: 16,
     color: '#222',
     paddingRight: 8,
@@ -289,16 +272,12 @@ const styles = StyleSheet.create({
     color: '#1b5e20',
     fontWeight: '600',
     textAlign: 'right',
-    flexShrink: 0,
-  },
-  notes: {
-    fontSize: 16,
-    color: '#222',
-    lineHeight: 22,
+    flexShrink: 1,
   },
   actions: {
     gap: 9,
     paddingTop: 8,
+    paddingHorizontal: 22,
   },
   button: {
     minHeight: 48,

@@ -7,7 +7,7 @@ import type { PlantRecord } from './plant';
 import { groupSpeciesCommon } from './speciesFilter';
 import { COMMON_SPECIES, getSpeciesForCategory } from './taxonomy';
 
-export type MonthChoice = 'this' | 'next';
+export type MonthChoice = 'this' | 'next' | null;
 
 /**
  * The Explore filter. Category AND common name AND activities must all match.
@@ -16,6 +16,7 @@ export type MonthChoice = 'this' | 'next';
 export interface ExploreFilter {
   category: string | null;
   speciesCommon: string | null;
+  /** null means the month toggle is off. */
   monthChoice: MonthChoice;
   activities: ActivityType[];
 }
@@ -49,7 +50,10 @@ export function createExploreFilter(
   return {
     category: trimOrNull(overrides.category),
     speciesCommon: trimOrNull(overrides.speciesCommon),
-    monthChoice: overrides.monthChoice === 'next' ? 'next' : 'this',
+    monthChoice:
+      overrides.monthChoice === 'this' || overrides.monthChoice === 'next'
+        ? overrides.monthChoice
+        : null,
     activities: normalizeActivityTypes(overrides.activities),
   };
 }
@@ -77,6 +81,7 @@ export function isExploreFilterActive(filter: ExploreFilter): boolean {
   return (
     trimOrNull(filter.category) !== null ||
     trimOrNull(filter.speciesCommon) !== null ||
+    filter.monthChoice !== null ||
     filter.activities.length > 0
   );
 }
@@ -91,7 +96,7 @@ export function getNextMonth(now: Date = new Date()): number {
   return (getThisMonth(now) % 12) + 1;
 }
 
-/** The month the chosen seasonal filter looks at. */
+/** The month the seasonal filter looks at when a month is chosen. */
 export function resolveFilterMonth(
   filter: ExploreFilter,
   now: Date = new Date(),
@@ -115,13 +120,20 @@ export function plantMatchesExploreFilter(
     return false;
   }
 
-  if (filter.activities.length === 0) {
+  if (filter.monthChoice === null && filter.activities.length === 0) {
     return true;
   }
 
-  const month = resolveFilterMonth(filter, now);
+  const activityTypes =
+    filter.activities.length > 0 ? filter.activities : ACTIVITY_TYPES;
   const activities: PlantActivities = plant.activities;
-  return filter.activities.some((type) => activities[type]?.includes(month));
+
+  if (filter.monthChoice === null) {
+    return activityTypes.some((type) => (activities[type]?.length ?? 0) > 0);
+  }
+
+  const month = resolveFilterMonth(filter, now);
+  return activityTypes.some((type) => activities[type]?.includes(month));
 }
 
 /** Keep only the plants that pass the filter. */

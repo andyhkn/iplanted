@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  ActivityIndicator,
   Modal,
   Pressable,
   ScrollView,
@@ -37,9 +36,7 @@ export interface ExploreModalProps {
   /** The filter that is applied to the map right now. */
   filter: ExploreFilter;
   plants: readonly PlantRecord[];
-  isLocating: boolean;
   onApply: (filter: ExploreFilter) => void;
-  onLocateMe: () => void;
   onClose: () => void;
 }
 
@@ -48,7 +45,7 @@ function monthLabel(month: number): string {
 }
 
 export default function ExploreModal(props: ExploreModalProps) {
-  const { filter, plants, isLocating, onApply, onLocateMe, onClose } = props;
+  const { filter, plants, onApply, onClose } = props;
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
 
@@ -60,13 +57,22 @@ export default function ExploreModal(props: ExploreModalProps) {
   const speciesOptions = getExploreSpeciesOptions(draft.category, plants);
   const matchCount = filterPlants(plants, draft).length;
   const totalCount = plants.length;
-  const activeMonthLabel = monthLabel(resolveFilterMonth(draft));
   const thisLabel = monthLabel(
     resolveFilterMonth({ ...draft, monthChoice: 'this' }),
   );
   const nextLabel = monthLabel(
     resolveFilterMonth({ ...draft, monthChoice: 'next' }),
   );
+  const activeMonthLabel =
+    draft.monthChoice === 'next' ? nextLabel : thisLabel;
+  const seasonalHint =
+    draft.monthChoice === null
+      ? draft.activities.length === 0
+        ? 'No seasonal filter.'
+        : 'Showing plants with any chosen activity, in any month.'
+      : draft.activities.length === 0
+        ? `Showing plants with any activity in ${activeMonthLabel}.`
+        : `Showing plants with any chosen activity in ${activeMonthLabel}.`;
   const changed = !exploreFiltersEqual(draft, filter);
   const filtered = isExploreFilterActive(draft);
 
@@ -93,8 +99,12 @@ export default function ExploreModal(props: ExploreModalProps) {
     setSpeciesOpen(false);
   }
 
-  function chooseMonth(choice: MonthChoice) {
-    setDraft((current) => ({ ...current, monthChoice: choice }));
+  function chooseMonth(choice: 'this' | 'next') {
+    setDraft((current) => ({
+      ...current,
+      monthChoice:
+        current.monthChoice === choice ? null : (choice as MonthChoice),
+    }));
   }
 
   function toggleActivity(type: ActivityType) {
@@ -139,7 +149,6 @@ export default function ExploreModal(props: ExploreModalProps) {
         <ScrollView contentContainerStyle={styles.body}>
           <Text style={styles.sectionTitle}>Find plants</Text>
 
-          <Text style={styles.label}>Category</Text>
           <View style={styles.chipRow}>
             <Pressable
               accessibilityRole="button"
@@ -189,7 +198,6 @@ export default function ExploreModal(props: ExploreModalProps) {
             })}
           </View>
 
-          <Text style={styles.label}>Common name</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ expanded: speciesOpen }}
@@ -204,7 +212,7 @@ export default function ExploreModal(props: ExploreModalProps) {
                 draft.speciesCommon !== null ? styles.valueText : styles.placeholder
               }
             >
-              {draft.speciesCommon ?? 'All species'}
+              {draft.speciesCommon ?? 'Common name'}
             </Text>
             <Text style={styles.changeText}>
               {speciesOpen ? 'Hide' : 'Change'}
@@ -299,72 +307,44 @@ export default function ExploreModal(props: ExploreModalProps) {
             </Pressable>
           </View>
 
-          <Text style={styles.hint}>
-            {draft.activities.length === 0
-              ? 'No activities chosen. The month choice does not limit plants.'
-              : `Showing plants with any chosen activity in ${activeMonthLabel}.`}
-          </Text>
+          <Text style={styles.hint}>{seasonalHint}</Text>
 
           <View style={styles.tiles}>
             {ACTIVITY_TYPES.map((type) => {
               const selected = draft.activities.includes(type);
               return (
-                <Pressable
-                  key={type}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={ACTIVITY_LABELS[type]}
-                  onPress={() => toggleActivity(type)}
-                  style={({ pressed }) => [
-                    styles.tile,
-                    selected && styles.tileSelected,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <SymbolView
-                    name={ACTIVITY_SYMBOLS[type]}
-                    size={22}
-                    tintColor={selected ? '#ffffff' : '#1b5e20'}
-                  />
-                  <Text
-                    style={[
-                      styles.tileText,
-                      selected && styles.tileTextSelected,
+                <View key={type} style={styles.cell}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={ACTIVITY_LABELS[type]}
+                    onPress={() => toggleActivity(type)}
+                    style={({ pressed }) => [
+                      styles.tile,
+                      selected && styles.tileSelected,
+                      pressed && styles.pressed,
                     ]}
                   >
-                    {ACTIVITY_LABELS[type]}
-                  </Text>
-                </Pressable>
+                    <SymbolView
+                      name={ACTIVITY_SYMBOLS[type]}
+                      size={22}
+                      tintColor={selected ? '#ffffff' : '#1b5e20'}
+                    />
+                    <Text
+                      style={[
+                        styles.tileText,
+                        selected && styles.tileTextSelected,
+                      ]}
+                    >
+                      {ACTIVITY_LABELS[type]}
+                    </Text>
+                  </Pressable>
+                </View>
               );
             })}
           </View>
 
-          <Pressable
-            accessibilityRole="button"
-            disabled={isLocating}
-            onPress={onLocateMe}
-            style={({ pressed }) => [
-              styles.locateButton,
-              (pressed || isLocating) && styles.pressed,
-            ]}
-          >
-            {isLocating ? (
-              <ActivityIndicator color="#1b5e20" />
-            ) : (
-              <>
-                <SymbolView
-                  name="location.fill"
-                  size={16}
-                  tintColor="#1b5e20"
-                />
-                <Text style={styles.locateText}>Locate Me</Text>
-              </>
-            )}
-          </Pressable>
-          <Text style={styles.hint}>
-            Locate Me closes Explore and moves the map to your position. Your
-            chosen filters stay on.
-          </Text>
+
         </ScrollView>
 
         <View style={[styles.footer, { paddingBottom: insets.bottom + 14 }]}>
@@ -453,6 +433,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
+    marginTop: 14,
   },
   chip: {
     minHeight: 44,
@@ -477,6 +458,7 @@ const styles = StyleSheet.create({
   },
   selectButton: {
     minHeight: 48,
+    marginTop: 14,
     borderWidth: 1,
     borderColor: '#9a9a9a',
     borderRadius: 10,
@@ -571,10 +553,13 @@ const styles = StyleSheet.create({
     marginTop: 10,
     marginHorizontal: -4,
   },
-  tile: {
+  cell: {
     width: '33.333%',
-    minHeight: 68,
     padding: 4,
+  },
+  tile: {
+    minHeight: 68,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
@@ -591,19 +576,6 @@ const styles = StyleSheet.create({
   },
   tileTextSelected: {
     color: '#fff',
-  },
-  locateButton: {
-    minHeight: 44,
-    marginTop: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  locateText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#1b5e20',
   },
   footer: {
     borderTopWidth: StyleSheet.hairlineWidth,

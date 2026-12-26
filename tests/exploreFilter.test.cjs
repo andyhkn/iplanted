@@ -56,9 +56,10 @@ test('explore filter defaults and copies are independent', () => {
   assert.deepEqual(filter, {
     category: null,
     speciesCommon: null,
-    monthChoice: 'this',
+    monthChoice: null,
     activities: [],
   });
+  assert.equal(isExploreFilterActive(filter), false);
 
   const copy = cloneExploreFilter({ ...filter, category: 'Fruit' });
   copy.activities.push('harvest');
@@ -67,8 +68,10 @@ test('explore filter defaults and copies are independent', () => {
 
   assert.equal(
     createExploreFilter({ monthChoice: 'later' }).monthChoice,
-    'this',
+    null,
   );
+  assert.equal(createExploreFilter({ monthChoice: 'this' }).monthChoice, 'this');
+  assert.equal(createExploreFilter({ monthChoice: 'next' }).monthChoice, 'next');
   assert.deepEqual(
     createExploreFilter({ activities: ['prune', 'harvest', 'prune', 'bogus'] })
       .activities,
@@ -90,6 +93,10 @@ test('December rolls into January, never month 13', () => {
   );
   assert.equal(
     resolveFilterMonth(createExploreFilter({ monthChoice: 'this' }), DECEMBER),
+    12,
+  );
+  assert.equal(
+    resolveFilterMonth(createExploreFilter({ monthChoice: null }), DECEMBER),
     12,
   );
 });
@@ -158,14 +165,130 @@ test('activities use OR logic for the chosen month', () => {
   assert.equal(plantMatchesExploreFilter(plant, thisMonth, JANUARY), true);
 });
 
-test('no activities means no seasonal filter for either month choice', () => {
-  const plant = makePlant();
-  const thisChoice = createExploreFilter();
-  const nextChoice = createExploreFilter({ monthChoice: 'next' });
+test('every row of the seasonal truth table behaves as specified', () => {
+  const noActivity = makePlant({ id: 'none' });
+  const decemberHarvest = makePlant({
+    id: 'december',
+    activities: {
+      flowering: [],
+      spray: [],
+      fruit_thinning: [],
+      feed: [],
+      harvest: [12],
+      prune: [],
+    },
+  });
+  const julyPrune = makePlant({
+    id: 'july',
+    activities: {
+      flowering: [],
+      spray: [],
+      fruit_thinning: [],
+      feed: [],
+      harvest: [],
+      prune: [7],
+    },
+  });
+  const plants = [noActivity, decemberHarvest, julyPrune];
+  const ids = (filter) =>
+    filterPlants(plants, filter, DECEMBER).map((plant) => plant.id);
 
-  assert.equal(plantMatchesExploreFilter(plant, thisChoice, DECEMBER), true);
-  assert.equal(plantMatchesExploreFilter(plant, nextChoice, DECEMBER), true);
-  assert.equal(isExploreFilterActive(nextChoice), false);
+  // null + []: no seasonal filter at all.
+  assert.deepEqual(ids(createExploreFilter()), ['none', 'december', 'july']);
+  assert.equal(isExploreFilterActive(createExploreFilter()), false);
+
+  // 'this' + []: any recorded activity this month (December).
+  const thisAny = createExploreFilter({ monthChoice: 'this' });
+  assert.deepEqual(ids(thisAny), ['december']);
+  assert.equal(isExploreFilterActive(thisAny), true);
+
+  // 'next' + []: any recorded activity next month (January).
+  const nextAny = createExploreFilter({ monthChoice: 'next' });
+  assert.deepEqual(ids(nextAny), []);
+
+  // null + [A]: any chosen activity in any month.
+  const anyMonth = createExploreFilter({ activities: ['harvest', 'prune'] });
+  assert.deepEqual(ids(anyMonth), ['december', 'july']);
+
+  // 'this' + [A]: any chosen activity this month.
+  const thisHarvest = createExploreFilter({
+    monthChoice: 'this',
+    activities: ['harvest'],
+  });
+  assert.deepEqual(ids(thisHarvest), ['december']);
+
+  // 'next' + [A]: any chosen activity next month.
+  const nextHarvest = createExploreFilter({
+    monthChoice: 'next',
+    activities: ['harvest', 'prune'],
+  });
+  assert.deepEqual(ids(nextHarvest), []);
+});
+
+test('a chosen month is enough to make the filter active', () => {
+  const plant = makePlant();
+  const thisChoice = createExploreFilter({ monthChoice: 'this' });
+  assert.equal(isExploreFilterActive(thisChoice), true);
+  assert.equal(plantMatchesExploreFilter(plant, thisChoice, DECEMBER), false);
+});
+
+test('category, common name, month and activity combine', () => {
+  const apple = makePlant({
+    id: 'apple',
+    category: 'Fruit',
+    species_common: 'Apple',
+    activities: {
+      flowering: [],
+      spray: [],
+      fruit_thinning: [],
+      feed: [],
+      harvest: [],
+      prune: [7],
+    },
+  });
+  const pear = makePlant({
+    id: 'pear',
+    category: 'Fruit',
+    species_common: 'Pear',
+    activities: {
+      flowering: [],
+      spray: [],
+      fruit_thinning: [],
+      feed: [],
+      harvest: [],
+      prune: [7],
+    },
+  });
+
+  const fruitPruneJuly = createExploreFilter({
+    category: 'Fruit',
+    activities: ['prune'],
+  });
+  assert.deepEqual(
+    filterPlants([apple, pear], fruitPruneJuly, DECEMBER).map((p) => p.id),
+    ['apple', 'pear'],
+  );
+
+  const applePruneJuly = createExploreFilter({
+    category: 'Fruit',
+    speciesCommon: 'Apple',
+    activities: ['prune'],
+  });
+  assert.deepEqual(
+    filterPlants([apple, pear], applePruneJuly, DECEMBER).map((p) => p.id),
+    ['apple'],
+  );
+
+  const applePruneThisMonth = createExploreFilter({
+    category: 'Fruit',
+    speciesCommon: 'Apple',
+    monthChoice: 'this',
+    activities: ['prune'],
+  });
+  assert.deepEqual(
+    filterPlants([apple, pear], applePruneThisMonth, DECEMBER),
+    [],
+  );
 });
 
 test('matching ignores case and extra spaces', () => {

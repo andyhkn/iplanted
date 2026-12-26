@@ -446,11 +446,6 @@ function OrchardScreen({
     setExploreFilter(createExploreFilter());
   }
 
-  function handleLocateFromExplore() {
-    setUi({ kind: 'idle' });
-    void handleLocateMe();
-  }
-
   async function handleExportCsv() {
     if (isExporting) {
       return;
@@ -711,9 +706,7 @@ function OrchardScreen({
         <ExploreModal
           filter={exploreFilter}
           plants={plants}
-          isLocating={isLocating}
           onApply={handleApplyExploreFilter}
-          onLocateMe={handleLocateFromExplore}
           onClose={() => setUi({ kind: 'idle' })}
         />
       ) : null}

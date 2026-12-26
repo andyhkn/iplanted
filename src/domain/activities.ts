@@ -21,6 +21,22 @@ export const ACTIVITY_LABELS: Record<ActivityType, string> = {
 /** Calendar months 1..12 for each activity, each list sorted and unique. */
 export type PlantActivities = Record<ActivityType, number[]>;
 
+/** Short month labels in calendar order; index 0 is January (month 1). */
+export const MONTH_SHORT_LABELS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
 export function createEmptyActivities(): PlantActivities {
   return {
     flowering: [],
@@ -54,4 +70,32 @@ export function normalizeActivities(
     activities[type] = normalizeMonths(input[type]);
   }
   return activities;
+}
+
+/** Plain summary of saved months, for example "Sep, Oct, Nov" or "None". */
+export function formatMonthSummary(months: readonly number[]): string {
+  const valid = normalizeMonths(months);
+  if (valid.length === 0) {
+    return 'None';
+  }
+  return valid
+    .map((month) => MONTH_SHORT_LABELS[month - 1])
+    .join(', ');
+}
+
+/** True when the two activity sets hold the same months. */
+export function activitiesEqual(
+  left: PlantActivities,
+  right: PlantActivities,
+): boolean {
+  return ACTIVITY_TYPES.every((type) => {
+    const a = left[type];
+    const b = right[type];
+    return a.length === b.length && a.every((month, index) => month === b[index]);
+  });
+}
+
+/** Copy an activity set so edits never change the source object. */
+export function cloneActivities(activities: PlantActivities): PlantActivities {
+  return normalizeActivities(activities);
 }

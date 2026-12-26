@@ -25,7 +25,10 @@ const {
 } = require('../.test-build/src/domain/taxonomy.js');
 const {
   ACTIVITY_TYPES,
+  activitiesEqual,
+  cloneActivities,
   createEmptyActivities,
+  formatMonthSummary,
   normalizeActivities,
 } = require('../.test-build/src/domain/activities.js');
 
@@ -318,4 +321,22 @@ test('activities normalise months, drop invalid values and keep fixed order', ()
   });
   assert.deepEqual(value.activities.flowering, [10, 11]);
   assert.deepEqual(value.activities.spray, []);
+});
+
+test('activity month summaries and equality drive the form UI', () => {
+  assert.equal(formatMonthSummary([]), 'None');
+  assert.equal(formatMonthSummary([9, 10, 11]), 'Sep, Oct, Nov');
+  assert.equal(formatMonthSummary([10, 1, 12, 1]), 'Jan, Oct, Dec');
+  assert.equal(formatMonthSummary([0, 13, 3.5]), 'None');
+
+  const left = normalizeActivities({ harvest: [3, 4] });
+  const same = normalizeActivities({ harvest: [4, 3] });
+  const different = normalizeActivities({ harvest: [3, 4], feed: [5] });
+  assert.equal(activitiesEqual(left, same), true);
+  assert.equal(activitiesEqual(left, different), false);
+  assert.equal(activitiesEqual(createEmptyActivities(), createEmptyActivities()), true);
+
+  const copy = cloneActivities(left);
+  copy.harvest.push(6);
+  assert.deepEqual(left.harvest, [3, 4]);
 });

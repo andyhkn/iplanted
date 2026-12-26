@@ -22,7 +22,8 @@
           "locationAlwaysPermission": false,
           "locationAlwaysAndWhenInUsePermission": false
         }
-      ]
+      ],
+      "expo-font"
     ]
   }
 }

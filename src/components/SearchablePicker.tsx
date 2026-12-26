@@ -214,8 +214,11 @@ const styles = StyleSheet.create({
   },
   row: {
     minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
+    paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#d6d6d6',
   },
@@ -223,12 +226,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#e7f2e8',
   },
   rowText: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: 17,
     color: '#111',
   },
   tick: {
-    position: 'absolute',
-    right: 12,
+    flexShrink: 0,
+    marginLeft: 10,
     fontSize: 13,
     color: '#1b5e20',
     fontWeight: '600',

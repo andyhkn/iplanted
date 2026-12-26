@@ -7,9 +7,16 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SymbolView } from 'expo-symbols';
 
 import { getDisplayLabel, type PlantRecord } from '../domain/plant';
+import {
+  ACTIVITY_LABELS,
+  ACTIVITY_TYPES,
+  formatMonthSummary,
+} from '../domain/activities';
 import { useReduceMotion } from '../hooks/useReduceMotion';
+import { ACTIVITY_SYMBOLS } from './activitySymbols';
 
 export interface PlantDetailModalProps {
   plant: PlantRecord | null;
@@ -28,10 +35,30 @@ function Field({ label, value }: { label: string; value: string }) {
   );
 }
 
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+
 export default function PlantDetailModal(props: PlantDetailModalProps) {
   const { plant, onClose, onEdit, onAdjustLocation, onDelete } = props;
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
+
+  const savedActivities =
+    plant === null
+      ? []
+      : ACTIVITY_TYPES.filter((type) => plant.activities[type].length > 0);
 
   return (
     <Modal
@@ -45,47 +72,94 @@ export default function PlantDetailModal(props: PlantDetailModalProps) {
           <>
             <Text style={styles.heading}>{getDisplayLabel(plant)}</Text>
 
-            <ScrollView style={styles.scroller} contentContainerStyle={styles.scroll}>
+            <ScrollView
+              style={styles.scroller}
+              contentContainerStyle={styles.scroll}
+            >
               {plant.category ? (
-                <Field label="Category" value={plant.category} />
-              ) : null}
-              {plant.species_common ? (
-                <Field label="Common species" value={plant.species_common} />
-              ) : null}
-              {plant.variety ? (
-                <Field label="Variety" value={plant.variety} />
-              ) : null}
-              {plant.planted_date ? (
-                <Field label="Planted date" value={plant.planted_date} />
+                <Section title="Identification">
+                  <Field label="Category" value={plant.category} />
+                  {plant.species_common ? (
+                    <Field
+                      label="Common species"
+                      value={plant.species_common}
+                    />
+                  ) : null}
+                  {plant.variety ? (
+                    <Field label="Variety" value={plant.variety} />
+                  ) : null}
+                </Section>
+              ) : plant.species_common || plant.variety ? (
+                <Section title="Identification">
+                  {plant.species_common ? (
+                    <Field
+                      label="Common species"
+                      value={plant.species_common}
+                    />
+                  ) : null}
+                  {plant.variety ? (
+                    <Field label="Variety" value={plant.variety} />
+                  ) : null}
+                </Section>
               ) : null}
 
-              <Field
-                label="Position"
-                value={`${plant.latitude.toFixed(6)}, ${plant.longitude.toFixed(6)}`}
-              />
-              <Field
-                label="Source"
-                value={plant.location_source === 'gps' ? 'GPS' : 'Manual'}
-              />
-              {plant.accuracy_m !== null ? (
+              <Section title="Plant details">
+                {plant.planted_date ? (
+                  <Field label="Planted date" value={plant.planted_date} />
+                ) : null}
                 <Field
-                  label="GPS accuracy"
-                  value={`about ${Math.round(plant.accuracy_m)} m`}
+                  label="Position"
+                  value={`${plant.latitude.toFixed(6)}, ${plant.longitude.toFixed(6)}`}
                 />
+                <Field
+                  label="Source"
+                  value={plant.location_source === 'gps' ? 'GPS' : 'Manual'}
+                />
+                {plant.accuracy_m !== null ? (
+                  <Field
+                    label="GPS accuracy"
+                    value={`about ${Math.round(plant.accuracy_m)} m`}
+                  />
+                ) : null}
+                {plant.rootstock ? (
+                  <Field label="Rootstock" value={plant.rootstock} />
+                ) : null}
+                {plant.pollination ? (
+                  <Field label="Pollination" value={plant.pollination} />
+                ) : null}
+              </Section>
+
+              {savedActivities.length > 0 ? (
+                <Section title="Seasonal activities">
+                  {savedActivities.map((type) => (
+                    <View key={type} style={styles.activityRow}>
+                      <SymbolView
+                        name={ACTIVITY_SYMBOLS[type]}
+                        size={18}
+                        tintColor="#1b5e20"
+                        style={styles.activityIcon}
+                      />
+                      <Text style={styles.activityLabel}>
+                        {ACTIVITY_LABELS[type]}
+                      </Text>
+                      <Text style={styles.activityMonths}>
+                        {formatMonthSummary(plant.activities[type])}
+                      </Text>
+                    </View>
+                  ))}
+                </Section>
               ) : null}
 
-              {plant.rootstock ? (
-                <Field label="Rootstock" value={plant.rootstock} />
-              ) : null}
-              {plant.pollination ? (
-                <Field label="Pollination" value={plant.pollination} />
-              ) : null}
               {plant.notes ? (
-                <Field label="Notes" value={plant.notes} />
+                <Section title="Notes">
+                  <Text style={styles.notes}>{plant.notes}</Text>
+                </Section>
               ) : null}
             </ScrollView>
 
-            <View style={[styles.actions, { paddingBottom: insets.bottom + 14 }]}>
+            <View
+              style={[styles.actions, { paddingBottom: insets.bottom + 14 }]}
+            >
               <Pressable
                 accessibilityRole="button"
                 onPress={() => onEdit(plant.id)}
@@ -148,16 +222,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
   },
   heading: {
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: '700',
-    color: '#1b5e20',
-    marginBottom: 12,
+    color: '#1b2b1c',
+    marginBottom: 8,
   },
   scroller: {
     flex: 1,
   },
   scroll: {
     paddingBottom: 16,
+  },
+  section: {
+    marginTop: 18,
+  },
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#666',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    marginBottom: 8,
   },
   field: {
     marginBottom: 12,
@@ -168,8 +253,35 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   fieldValue: {
+    fontSize: 17,
+    color: '#222',
+  },
+  activityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 36,
+    paddingVertical: 4,
+  },
+  activityIcon: {
+    width: 28,
+  },
+  activityLabel: {
+    flex: 1,
     fontSize: 16,
     color: '#222',
+    paddingRight: 8,
+  },
+  activityMonths: {
+    fontSize: 15,
+    color: '#1b5e20',
+    fontWeight: '600',
+    textAlign: 'right',
+    flexShrink: 0,
+  },
+  notes: {
+    fontSize: 16,
+    color: '#222',
+    lineHeight: 22,
   },
   actions: {
     gap: 9,

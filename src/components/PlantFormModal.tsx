@@ -24,10 +24,17 @@ import { useReduceMotion } from '../hooks/useReduceMotion';
 import {
   COMMON_SPECIES,
   ORCHARD_CATEGORIES,
+  findCategoryForSpecies,
   getSpeciesForCategory,
   isSpeciesConsistentWithCategory,
 } from '../domain/taxonomy';
+import {
+  activitiesEqual,
+  normalizeActivities,
+  type PlantActivities,
+} from '../domain/activities';
 import SearchablePicker from './SearchablePicker';
+import SeasonalActivitiesSelector from './SeasonalActivitiesSelector';
 
 export interface PlantFormValues {
   category: string | null;
@@ -37,6 +44,7 @@ export interface PlantFormValues {
   rootstock: string;
   pollination: string;
   notes: string;
+  activities: PlantActivities;
 }
 
 export interface PlantFormModalProps {
@@ -85,6 +93,12 @@ export default function PlantFormModal(props: PlantFormModalProps) {
   const [rootstock, setRootstock] = useState(plant?.rootstock ?? '');
   const [pollination, setPollination] = useState(plant?.pollination ?? '');
   const [notes, setNotes] = useState(plant?.notes ?? '');
+  const [activities, setActivities] = useState<PlantActivities>(() =>
+    normalizeActivities(plant?.activities),
+  );
+  const [speciesClearedNotice, setSpeciesClearedNotice] = useState<
+    string | null
+  >(null);
 
   const [detailsOpen, setDetailsOpen] = useState(
     Boolean(plant?.rootstock || plant?.pollination || plant?.notes),
@@ -102,6 +116,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
     rootstock: plant?.rootstock ?? '',
     pollination: plant?.pollination ?? '',
     notes: plant?.notes ?? '',
+    activities: normalizeActivities(plant?.activities),
   }).current;
 
   const dirty =
@@ -111,7 +126,8 @@ export default function PlantFormModal(props: PlantFormModalProps) {
     plantedDate !== initial.planted_date ||
     rootstock !== initial.rootstock ||
     pollination !== initial.pollination ||
-    notes !== initial.notes;
+    notes !== initial.notes ||
+    !activitiesEqual(activities, initial.activities);
 
   const hasPosition = candidate !== null || plant !== null;
   const canSave =
@@ -157,6 +173,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
         rootstock,
         pollination,
         notes,
+        activities,
       });
     } catch (saveError) {
       setError(
@@ -261,6 +278,17 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                 setCategory(value);
                 if (!isSpeciesConsistentWithCategory(value, speciesCommon)) {
                   setSpeciesCommon(null);
+                  setSpeciesClearedNotice(
+                    speciesCommon !== null
+                      ? `Cleared ${
+                          speciesCommon.trim()
+                        } because it belongs under ${findCategoryForSpecies(
+                          speciesCommon,
+                        ) ?? 'another category'}.`
+                      : null,
+                  );
+                } else {
+                  setSpeciesClearedNotice(null);
                 }
                 setPicker(null);
               }}
@@ -277,6 +305,13 @@ export default function PlantFormModal(props: PlantFormModalProps) {
               }
               onSelect={(value) => {
                 setSpeciesCommon(value);
+                setSpeciesClearedNotice(null);
+                if (value !== null && category === null) {
+                  const matchingCategory = findCategoryForSpecies(value);
+                  if (matchingCategory !== null) {
+                    setCategory(matchingCategory);
+                  }
+                }
                 setPicker(null);
               }}
               onClose={() => setPicker(null)}
@@ -351,6 +386,9 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                   </Text>
                   <Text style={styles.changeText}>Change</Text>
                 </Pressable>
+                {speciesClearedNotice !== null ? (
+                  <Text style={styles.notice}>{speciesClearedNotice}</Text>
+                ) : null}
 
                 <Text style={styles.label}>Variety</Text>
                 <TextInput
@@ -471,6 +509,19 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                     />
                   </>
                 ) : null}
+
+                <Text style={styles.sectionTitle}>Seasonal activities</Text>
+                <Text style={styles.hint}>
+                  Tap an activity to choose its months. Months with no selection
+                  show None.
+                </Text>
+                <View style={styles.activities}>
+                  <SeasonalActivitiesSelector
+                    activities={activities}
+                    onChange={setActivities}
+                    disabled={saving}
+                  />
+                </View>
               </ScrollView>
 
               <View
@@ -565,6 +616,20 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#666',
     marginTop: 6,
+  },
+  notice: {
+    fontSize: 13,
+    color: '#8a5300',
+    marginTop: 6,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#1b2b1c',
+    marginTop: 26,
+  },
+  activities: {
+    marginTop: 10,
   },
   selectButton: {
     minHeight: 48,

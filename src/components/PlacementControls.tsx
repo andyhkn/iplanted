@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
@@ -10,8 +11,11 @@ export interface PlacementControlsProps {
   isLocating: boolean;
   candidateIsGps: boolean;
   candidateAccuracy: number | null;
+  /** Optional strip shown above the buttons, inside the same panel. */
+  banner?: ReactNode;
   onAdd: () => void;
   onExplore: () => void;
+  onLocate: () => void;
   onSettings: () => void;
   onUseMyLocation: () => void;
   onCancel: () => void;
@@ -27,8 +31,10 @@ export default function PlacementControls(props: PlacementControlsProps) {
     isLocating,
     candidateIsGps,
     candidateAccuracy,
+    banner,
     onAdd,
     onExplore,
+    onLocate,
     onSettings,
     onUseMyLocation,
     onCancel,
@@ -51,6 +57,7 @@ export default function PlacementControls(props: PlacementControlsProps) {
 
   return (
     <View style={[styles.panel, { paddingBottom: insets.bottom + 12 }]}>
+      {banner}
       {mode !== 'idle' ? (
         <>
           <Text style={styles.hint}>
@@ -175,6 +182,29 @@ export default function PlacementControls(props: PlacementControlsProps) {
 
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel="Locate me on the map"
+              accessibilityState={{ busy: isLocating }}
+              disabled={isLocating}
+              onPress={onLocate}
+              style={({ pressed }) => [
+                styles.action,
+                (pressed || isLocating) && styles.pressed,
+              ]}
+            >
+              {isLocating ? (
+                <ActivityIndicator color="#1b5e20" />
+              ) : (
+                <SymbolView
+                  name="location.north"
+                  size={24}
+                  tintColor="#1b5e20"
+                />
+              )}
+              <Text style={styles.actionLabel}>Locate</Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
               accessibilityLabel="Settings"
               onPress={onSettings}
               style={({ pressed }) => [
@@ -272,7 +302,7 @@ const styles = StyleSheet.create({
   },
   actionRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
   },
   action: {
     flex: 1,
@@ -286,9 +316,10 @@ const styles = StyleSheet.create({
     borderColor: '#1b5e20',
   },
   actionLabel: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: '#1b5e20',
+    textAlign: 'center',
   },
   pressed: {
     opacity: 0.6,

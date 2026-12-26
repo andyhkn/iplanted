@@ -638,29 +638,6 @@ function OrchardScreen({
         </View>
       ) : null}
 
-      {ui.kind === 'idle' && filterActive && plants.length > 0 ? (
-        <View style={[styles.filterBanner, { bottom: insets.bottom + 92 }]}>
-          <Text style={styles.filterBannerText}>
-            {visiblePlants.length === 0
-              ? 'No plants match your filters'
-              : `Showing ${visiblePlants.length} of ${plants.length} plants`}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Clear filters"
-            onPress={handleClearFilter}
-            style={({ pressed }) => [
-              styles.filterBannerButton,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={styles.filterBannerButtonText}>
-              {visiblePlants.length === 0 ? 'Clear filters' : 'Clear'}
-            </Text>
-          </Pressable>
-        </View>
-      ) : null}
-
       {plants.length === 0 && ui.kind === 'idle' && notice === null ? (
         <View
           style={[styles.notice, { top: insets.top + 10 }]}
@@ -678,8 +655,33 @@ function OrchardScreen({
         isLocating={isLocating}
         candidateIsGps={candidate?.location_source === 'gps'}
         candidateAccuracy={candidate?.accuracy_m ?? null}
+        banner={
+          ui.kind === 'idle' && filterActive && plants.length > 0 ? (
+            <View style={styles.filterBanner}>
+              <Text style={styles.filterBannerText}>
+                {visiblePlants.length === 0
+                  ? 'No plants match your filters'
+                  : `Showing ${visiblePlants.length} of ${plants.length} plants`}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Clear filters"
+                onPress={handleClearFilter}
+                style={({ pressed }) => [
+                  styles.filterBannerButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.filterBannerButtonText}>
+                  {visiblePlants.length === 0 ? 'Clear filters' : 'Clear'}
+                </Text>
+              </Pressable>
+            </View>
+          ) : null
+        }
         onAdd={handleAddPlacing}
         onExplore={handleOpenExplore}
+        onLocate={() => void handleLocateMe()}
         onSettings={handleOpenSettings}
         onUseMyLocation={() => void handleUseMyLocation()}
         onCancel={
@@ -834,9 +836,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   filterBanner: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
+    marginBottom: 10,
     backgroundColor: 'rgba(255, 255, 255, 0.96)',
     borderWidth: 1,
     borderColor: '#1b5e20',

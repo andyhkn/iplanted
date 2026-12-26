@@ -134,7 +134,7 @@ export default function ExploreModal(props: ExploreModalProps) {
       onRequestClose={onClose}
     >
       <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
-        <View style={styles.header}>
+        <View style={[styles.header, styles.padded]}>
           <Pressable
             accessibilityRole="button"
             onPress={onClose}
@@ -142,12 +142,85 @@ export default function ExploreModal(props: ExploreModalProps) {
           >
             <Text style={styles.headerButtonText}>Close</Text>
           </Pressable>
-          <Text style={styles.heading}>Explore</Text>
+          <Text accessibilityRole="header" style={styles.heading}>
+            Explore
+          </Text>
           <View style={styles.headerButton} />
         </View>
 
+        {speciesOpen ? (
+          <View style={styles.flex}>
+            <View style={[styles.header, styles.padded]}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setSpeciesOpen(false)}
+                style={styles.headerButton}
+              >
+                <Text style={styles.headerButtonText}>Back</Text>
+              </Pressable>
+              <Text accessibilityRole="header" style={styles.heading}>
+                Common species
+              </Text>
+              <View style={styles.headerButton} />
+            </View>
+
+            <ScrollView
+              contentContainerStyle={[
+                styles.speciesList,
+                { paddingBottom: insets.bottom + 30 },
+              ]}
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: draft.speciesCommon === null }}
+                onPress={() => chooseSpecies(null)}
+                style={({ pressed }) => [
+                  styles.speciesRow,
+                  draft.speciesCommon === null && styles.pickerRowSelected,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.pickerRowText}>All species</Text>
+                {draft.speciesCommon === null ? (
+                  <Text style={styles.tick}>Selected</Text>
+                ) : null}
+              </Pressable>
+              {speciesOptions.map((option) => {
+                const selected =
+                  draft.speciesCommon !== null &&
+                  draft.speciesCommon.toLowerCase() === option.toLowerCase();
+                return (
+                  <Pressable
+                    key={option}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() => chooseSpecies(option)}
+                    style={({ pressed }) => [
+                      styles.speciesRow,
+                      selected && styles.pickerRowSelected,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={styles.pickerRowText}>{option}</Text>
+                    {selected ? (
+                      <Text style={styles.tick}>Selected</Text>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+              {speciesOptions.length === 0 ? (
+                <Text style={styles.empty}>
+                  No common species for this category yet.
+                </Text>
+              ) : null}
+            </ScrollView>
+          </View>
+        ) : (
+          <>
         <ScrollView contentContainerStyle={styles.body}>
-          <Text style={styles.sectionTitle}>Find plants</Text>
+          <Text accessibilityRole="header" style={styles.sectionTitle}>
+            Find plants
+          </Text>
 
           <View style={styles.chipRow}>
             <Pressable
@@ -200,8 +273,8 @@ export default function ExploreModal(props: ExploreModalProps) {
 
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ expanded: speciesOpen }}
-            onPress={() => setSpeciesOpen((open) => !open)}
+            accessibilityState={{ expanded: false }}
+            onPress={() => setSpeciesOpen(true)}
             style={({ pressed }) => [
               styles.selectButton,
               pressed && styles.pressed,
@@ -214,57 +287,12 @@ export default function ExploreModal(props: ExploreModalProps) {
             >
               {draft.speciesCommon ?? 'Common name'}
             </Text>
-            <Text style={styles.changeText}>
-              {speciesOpen ? 'Hide' : 'Change'}
-            </Text>
+            <Text style={styles.changeText}>Change</Text>
           </Pressable>
 
-          {speciesOpen ? (
-            <View style={styles.pickerList}>
-              <ScrollView style={styles.pickerScroll} nestedScrollEnabled>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: draft.speciesCommon === null }}
-                  onPress={() => chooseSpecies(null)}
-                  style={({ pressed }) => [
-                    styles.pickerRow,
-                    draft.speciesCommon === null && styles.pickerRowSelected,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.pickerRowText}>All species</Text>
-                  {draft.speciesCommon === null ? (
-                    <Text style={styles.tick}>Selected</Text>
-                  ) : null}
-                </Pressable>
-                {speciesOptions.map((option) => {
-                  const selected =
-                    draft.speciesCommon !== null &&
-                    draft.speciesCommon.toLowerCase() === option.toLowerCase();
-                  return (
-                    <Pressable
-                      key={option}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      onPress={() => chooseSpecies(option)}
-                      style={({ pressed }) => [
-                        styles.pickerRow,
-                        selected && styles.pickerRowSelected,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text style={styles.pickerRowText}>{option}</Text>
-                      {selected ? (
-                        <Text style={styles.tick}>Selected</Text>
-                      ) : null}
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          ) : null}
-
-          <Text style={styles.sectionTitle}>Seasonal activities</Text>
+          <Text accessibilityRole="header" style={styles.sectionTitle}>
+            Seasonal activities
+          </Text>
 
           <View style={styles.segmented}>
             <Pressable
@@ -329,6 +357,8 @@ export default function ExploreModal(props: ExploreModalProps) {
                       name={ACTIVITY_SYMBOLS[type]}
                       size={22}
                       tintColor={selected ? '#ffffff' : '#1b5e20'}
+                      accessibilityElementsHidden
+                      importantForAccessibility="no"
                     />
                     <Text
                       style={[
@@ -346,8 +376,17 @@ export default function ExploreModal(props: ExploreModalProps) {
 
 
         </ScrollView>
+        </>
+        )}
 
-        <View style={[styles.footer, { paddingBottom: insets.bottom + 14 }]}>
+        {!speciesOpen ? (
+          <View
+            style={[
+              styles.footer,
+              styles.padded,
+              { paddingBottom: insets.bottom + 14 },
+            ]}
+          >
           <Text style={styles.count}>
             {filtered
               ? `${matchCount} of ${totalCount} plants match`
@@ -379,7 +418,8 @@ export default function ExploreModal(props: ExploreModalProps) {
               </Text>
             </Pressable>
           </View>
-        </View>
+          </View>
+        ) : null}
       </View>
     </Modal>
   );
@@ -389,6 +429,11 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
+  },
+  flex: {
+    flex: 1,
+  },
+  padded: {
     paddingHorizontal: 20,
   },
   header: {
@@ -414,7 +459,26 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   body: {
+    paddingHorizontal: 20,
     paddingBottom: 20,
+  },
+  speciesList: {
+    paddingTop: 4,
+  },
+  speciesRow: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#d6d6d6',
+  },
+  empty: {
+    fontSize: 14,
+    color: '#555',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
   },
   sectionTitle: {
     fontSize: 20,
@@ -474,40 +538,25 @@ const styles = StyleSheet.create({
   placeholder: {
     flex: 1,
     fontSize: 17,
-    color: '#6e6e6e',
+    color: '#595959',
   },
   changeText: {
     fontSize: 14,
     color: '#1b5e20',
     fontWeight: '600',
   },
-  pickerList: {
-    marginTop: 8,
-    borderWidth: 1,
-    borderColor: '#c4c4c4',
-    borderRadius: 10,
-    overflow: 'hidden',
-  },
-  pickerScroll: {
-    maxHeight: 260,
-  },
-  pickerRow: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#d6d6d6',
-  },
   pickerRowSelected: {
     backgroundColor: '#e7f2e8',
   },
   pickerRowText: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: 16,
     color: '#111',
   },
   tick: {
-    position: 'absolute',
-    right: 12,
+    flexShrink: 0,
+    marginLeft: 10,
     fontSize: 13,
     color: '#1b5e20',
     fontWeight: '600',

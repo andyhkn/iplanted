@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Alert,
   Pressable,
@@ -9,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { SymbolView } from 'expo-symbols';
 import * as Crypto from 'expo-crypto';
 
 import OrchardMap, {
@@ -23,7 +25,7 @@ import PlantFormModal, {
   type PlantFormValues,
 } from './src/components/PlantFormModal';
 import {
-  getDisplayLabel,
+  getDetailTitle,
   type PlantCandidate,
   type PlantRecord,
 } from './src/domain/plant';
@@ -136,6 +138,7 @@ function OrchardScreen({
     if (notice === null) {
       return;
     }
+    AccessibilityInfo.announceForAccessibility(notice);
     const timer = setTimeout(() => setNotice(null), 6000);
     return () => clearTimeout(timer);
   }, [notice]);
@@ -386,7 +389,7 @@ function OrchardScreen({
   function handleDeletePlant(plant: PlantRecord) {
     Alert.alert(
       'Delete this plant?',
-      `"${getDisplayLabel(plant)}" will be permanently removed. This cannot be undone.`,
+      `"${getDetailTitle(plant)}" will be permanently removed. This cannot be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -466,6 +469,7 @@ function OrchardScreen({
   }
 
   async function runImport(records: PlantRecord[], count: number) {
+    setIsImporting(true);
     try {
       await repository.replaceAllPlants(records);
       const reloaded = await repository.getAllPlants();
@@ -477,6 +481,8 @@ function OrchardScreen({
       setNotice(
         'The import did not finish. Your old plant records are still here.',
       );
+    } finally {
+      setIsImporting(false);
     }
   }
 
@@ -634,23 +640,9 @@ function OrchardScreen({
         pointerEvents="box-none"
       >
         {ui.kind === 'placing' ? (
-          <View style={styles.placingHeader}>
-            <View style={styles.placingHeaderRow}>
-              <Text style={styles.placingTitle}>Add a plant</Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={handleCancelPlacing}
-                style={({ pressed }) => [
-                  styles.placingCancel,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.placingCancelText}>Cancel</Text>
-              </Pressable>
-            </View>
-            <Text style={styles.placingInstruction}>Tap anywhere on the map</Text>
-            <Text style={styles.placingSubtext}>
-              Choose where your plant is growing
+          <View style={styles.placingHeader} pointerEvents="none">
+            <Text accessibilityRole="header" style={styles.placingTitle}>
+              Add a plant
             </Text>
           </View>
         ) : null}
@@ -669,6 +661,24 @@ function OrchardScreen({
           </View>
         ) : null}
       </View>
+
+      {ui.kind === 'placing' && ui.candidate === null ? (
+        <View style={styles.mapPromptWrap} pointerEvents="none">
+          <View style={styles.mapPrompt}>
+            <SymbolView
+              name="mappin.and.ellipse"
+              size={32}
+              tintColor="#4ade80"
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
+            <Text style={styles.mapPromptTitle}>Tap anywhere on the map</Text>
+            <Text style={styles.mapPromptSubtitle}>
+              Choose where your plant is growing
+            </Text>
+          </View>
+        </View>
+      ) : null}
 
       <PlacementControls
         mode={mapMode}
@@ -715,6 +725,7 @@ function OrchardScreen({
       {ui.kind === 'creating' ||
       (ui.kind === 'editing' && editingPlant !== null) ? (
         <PlantFormModal
+          key={ui.kind === 'creating' ? 'create' : ui.plantId}
           mode={ui.kind === 'creating' ? 'create' : 'edit'}
           candidate={ui.kind === 'creating' ? ui.candidate : null}
           plant={ui.kind === 'editing' ? editingPlant : null}
@@ -755,7 +766,17 @@ function OrchardScreen({
         />
       ) : null}
 
-      <StatusBar style="light" />
+      <StatusBar
+        style={
+          ui.kind === 'viewing' ||
+          ui.kind === 'creating' ||
+          ui.kind === 'editing' ||
+          ui.kind === 'exploring' ||
+          ui.kind === 'settings'
+            ? 'dark'
+            : 'light'
+        }
+      />
     </View>
   );
 }
@@ -849,46 +870,50 @@ const styles = StyleSheet.create({
     right: 0,
   },
   placingHeader: {
-    marginHorizontal: 12,
+    alignSelf: 'flex-start',
+    marginHorizontal: 14,
     marginBottom: 8,
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 16,
-  },
-  placingHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    paddingVertical: 8,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    borderRadius: 999,
   },
   placingTitle: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#4a5a4a',
-  },
-  placingCancel: {
-    minHeight: 44,
-    minWidth: 64,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-  },
-  placingCancelText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1b5e20',
-  },
-  placingInstruction: {
-    fontSize: 24,
+    fontSize: 17,
     fontWeight: '700',
-    color: '#1b2b1c',
-    marginTop: 4,
+    color: '#fff',
+    textShadowColor: 'rgba(0, 0, 0, 0.6)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
   },
-  placingSubtext: {
+  mapPromptWrap: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  mapPrompt: {
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 22,
+    paddingVertical: 18,
+    borderRadius: 16,
+    backgroundColor: 'rgba(14, 18, 14, 0.55)',
+  },
+  mapPromptTitle: {
+    fontSize: 19,
+    fontWeight: '700',
+    color: '#fff',
+    textAlign: 'center',
+  },
+  mapPromptSubtitle: {
     fontSize: 14,
-    color: '#555',
-    marginTop: 3,
+    color: 'rgba(255, 255, 255, 0.85)',
+    textAlign: 'center',
   },
   notice: {
     marginHorizontal: 16,

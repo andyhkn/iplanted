@@ -100,6 +100,7 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
           showsMyLocationButton={false}
           showsUserLocation={isMyLocationEnabled}
           showsPointsOfInterests={false}
+          accessibilityLabel="Orchard map"
           onPress={handleMapPress}
         >
           {plants.map((plant) => {

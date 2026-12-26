@@ -2,6 +2,7 @@ import {
   ActivityIndicator,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -42,82 +43,104 @@ export default function SettingsModal(props: SettingsModalProps) {
     >
       <View style={[styles.container, { paddingTop: insets.top + 16 }]}>
         <View style={styles.header}>
-          <Text style={styles.heading}>Settings</Text>
+          <Text accessibilityRole="header" style={styles.heading}>
+            Settings
+          </Text>
           <Text style={styles.subheading}>
             {plantCount === 1 ? '1 plant saved' : `${plantCount} plants saved`}{' '}
             on this iPhone
           </Text>
         </View>
 
-        <View style={styles.section}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Export plant data as CSV"
-            accessibilityState={{ disabled: busy }}
-            disabled={busy}
-            onPress={onExport}
-            style={({ pressed }) => [
-              styles.row,
-              (pressed || busy) && styles.pressed,
-            ]}
-          >
-            <SymbolView
-              name="square.and.arrow.up"
-              size={22}
-              tintColor="#1b5e20"
-              style={styles.rowIcon}
-            />
-            <View style={styles.rowText}>
-              <Text style={styles.rowLabel}>Export plant data (CSV)</Text>
-              <Text style={styles.rowHint}>
-                Share a copy of every plant and its seasonal activities.
-              </Text>
-            </View>
-            {isExporting ? (
-              <ActivityIndicator color="#1b5e20" />
-            ) : (
-              <SymbolView name="chevron.right" size={16} tintColor="#8a8a8a" />
-            )}
-          </Pressable>
+        <ScrollView
+          style={styles.body}
+          contentContainerStyle={styles.bodyContent}
+        >
+          <View style={styles.section}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Export plant data as CSV"
+              accessibilityState={{ disabled: busy }}
+              disabled={busy}
+              onPress={onExport}
+              style={({ pressed }) => [
+                styles.row,
+                (pressed || busy) && styles.pressed,
+              ]}
+            >
+              <SymbolView
+                name="square.and.arrow.up"
+                size={22}
+                tintColor="#1b5e20"
+                style={styles.rowIcon}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
+              <View style={styles.rowText}>
+                <Text style={styles.rowLabel}>Export plant data (CSV)</Text>
+                <Text style={styles.rowHint}>
+                  Share a copy of every plant and its seasonal activities.
+                </Text>
+              </View>
+              {isExporting ? (
+                <ActivityIndicator color="#1b5e20" />
+              ) : (
+                <SymbolView
+                  name="chevron.right"
+                  size={16}
+                  tintColor="#595959"
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                />
+              )}
+            </Pressable>
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Import plant data from a CSV file"
-            accessibilityState={{ disabled: busy }}
-            disabled={busy}
-            onPress={onImport}
-            style={({ pressed }) => [
-              styles.row,
-              styles.rowTop,
-              (pressed || busy) && styles.pressed,
-            ]}
-          >
-            <SymbolView
-              name="square.and.arrow.down"
-              size={22}
-              tintColor="#1b5e20"
-              style={styles.rowIcon}
-            />
-            <View style={styles.rowText}>
-              <Text style={styles.rowLabel}>Import plant data (CSV)</Text>
-              <Text style={styles.rowHint}>
-                Replaces every plant on this iPhone with the plants in the file.
-              </Text>
-            </View>
-            {isImporting ? (
-              <ActivityIndicator color="#1b5e20" />
-            ) : (
-              <SymbolView name="chevron.right" size={16} tintColor="#8a8a8a" />
-            )}
-          </Pressable>
-        </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Import plant data from a CSV file"
+              accessibilityState={{ disabled: busy }}
+              disabled={busy}
+              onPress={onImport}
+              style={({ pressed }) => [
+                styles.row,
+                styles.rowTop,
+                (pressed || busy) && styles.pressed,
+              ]}
+            >
+              <SymbolView
+                name="square.and.arrow.down"
+                size={22}
+                tintColor="#1b5e20"
+                style={styles.rowIcon}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
+              <View style={styles.rowText}>
+                <Text style={styles.rowLabel}>Import plant data (CSV)</Text>
+                <Text style={styles.rowHint}>
+                  Replaces every plant on this iPhone with the plants in the
+                  file.
+                </Text>
+              </View>
+              {isImporting ? (
+                <ActivityIndicator color="#1b5e20" />
+              ) : (
+                <SymbolView
+                  name="chevron.right"
+                  size={16}
+                  tintColor="#595959"
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                />
+              )}
+            </Pressable>
+          </View>
 
-        <Text style={styles.warning}>
-          Import replaces your plant records. Export a copy first if you are not
-          sure.
-        </Text>
-
-        <View style={styles.spacer} />
+          <Text style={styles.warning}>
+            Import replaces your plant records. Export a copy first if you are
+            not sure.
+          </Text>
+        </ScrollView>
 
         <View style={[styles.footer, { paddingBottom: insets.bottom + 14 }]}>
           <Pressable
@@ -140,10 +163,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
-    paddingHorizontal: 20,
   },
   header: {
     marginBottom: 18,
+    paddingHorizontal: 20,
   },
   heading: {
     fontSize: 28,
@@ -154,6 +177,13 @@ const styles = StyleSheet.create({
     marginTop: 4,
     fontSize: 15,
     color: '#555',
+  },
+  body: {
+    flex: 1,
+  },
+  bodyContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 20,
   },
   section: {
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -184,7 +214,7 @@ const styles = StyleSheet.create({
   rowHint: {
     marginTop: 3,
     fontSize: 13,
-    color: '#666',
+    color: '#595959',
     lineHeight: 18,
   },
   warning: {
@@ -193,11 +223,9 @@ const styles = StyleSheet.create({
     color: '#8a5300',
     lineHeight: 18,
   },
-  spacer: {
-    flex: 1,
-  },
   footer: {
     paddingTop: 8,
+    paddingHorizontal: 20,
   },
   closeButton: {
     minHeight: 50,

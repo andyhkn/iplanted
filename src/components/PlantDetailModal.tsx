@@ -32,7 +32,7 @@ export interface PlantDetailModalProps {
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.field}>
+    <View style={styles.field} accessible accessibilityLabel={`${label}: ${value}`}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <Text style={styles.fieldValue}>{value}</Text>
     </View>
@@ -48,7 +48,9 @@ function Section({
 }) {
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>
+        {title}
+      </Text>
       {children}
     </View>
   );
@@ -83,7 +85,9 @@ export default function PlantDetailModal(props: PlantDetailModalProps) {
       <View style={[styles.container, { paddingTop: insets.top + 16 }]}>
         {plant !== null ? (
           <>
-            <Text style={styles.heading}>{getDetailTitle(plant)}</Text>
+            <Text accessibilityRole="header" style={styles.heading}>
+              {getDetailTitle(plant)}
+            </Text>
 
             <ScrollView
               style={styles.scroller}
@@ -96,22 +100,32 @@ export default function PlantDetailModal(props: PlantDetailModalProps) {
 
               {savedActivities.length > 0 ? (
                 <Section title="Seasonal activities">
-                  {savedActivities.map((type) => (
-                    <View key={type} style={styles.activityRow}>
-                      <SymbolView
-                        name={ACTIVITY_SYMBOLS[type]}
-                        size={18}
-                        tintColor="#1b5e20"
-                        style={styles.activityIcon}
-                      />
-                      <Text style={styles.activityLabel}>
-                        {ACTIVITY_LABELS[type]}
-                      </Text>
-                      <Text style={styles.activityMonths}>
-                        {formatMonthSummary(plant.activities[type])}
-                      </Text>
-                    </View>
-                  ))}
+                  {savedActivities.map((type) => {
+                    const months = formatMonthSummary(plant.activities[type]);
+                    return (
+                      <View
+                        key={type}
+                        style={styles.activityRow}
+                        accessible
+                        accessibilityLabel={`${ACTIVITY_LABELS[type]}: ${months}`}
+                      >
+                        <SymbolView
+                          name={ACTIVITY_SYMBOLS[type]}
+                          size={18}
+                          tintColor="#1b5e20"
+                          style={styles.activityIcon}
+                          accessibilityElementsHidden
+                          importantForAccessibility="no"
+                        />
+                        <View style={styles.activityColumn}>
+                          <Text style={styles.activityLabel}>
+                            {ACTIVITY_LABELS[type]}
+                          </Text>
+                          <Text style={styles.activityMonths}>{months}</Text>
+                        </View>
+                      </View>
+                    );
+                  })}
                 </Section>
               ) : null}
 
@@ -226,7 +240,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#666',
+    color: '#595959',
     textTransform: 'uppercase',
     letterSpacing: 0.6,
     marginBottom: 8,
@@ -236,7 +250,7 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     fontSize: 13,
-    color: '#666',
+    color: '#595959',
     marginBottom: 2,
   },
   fieldValue: {
@@ -251,28 +265,26 @@ const styles = StyleSheet.create({
   },
   activityRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     minHeight: 36,
-    paddingVertical: 4,
+    paddingVertical: 6,
   },
   activityIcon: {
     width: 28,
+    marginTop: 1,
+  },
+  activityColumn: {
+    flex: 1,
   },
   activityLabel: {
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 110,
     fontSize: 16,
     color: '#222',
-    paddingRight: 8,
   },
   activityMonths: {
+    marginTop: 2,
     fontSize: 15,
     color: '#1b5e20',
     fontWeight: '600',
-    textAlign: 'right',
-    flexShrink: 1,
   },
   actions: {
     gap: 9,

@@ -203,21 +203,28 @@ export default function PlantFormModal(props: PlantFormModalProps) {
           >
             <Text style={styles.headerButtonText}>Back</Text>
           </Pressable>
-          <Text style={styles.heading}>Planted date</Text>
+          <Text accessibilityRole="header" style={styles.heading}>
+            Planted date
+          </Text>
           <View style={styles.headerButton} />
         </View>
 
-        <DateTimePicker
-          value={selectedDate}
-          mode="date"
-          display="inline"
-          onChange={handleDateChange}
-          style={styles.datePicker}
-        />
+        <ScrollView
+          style={styles.flex}
+          contentContainerStyle={styles.dateScroll}
+        >
+          <DateTimePicker
+            value={selectedDate}
+            mode="date"
+            display="inline"
+            onChange={handleDateChange}
+            style={styles.datePicker}
+          />
 
-        <Text style={styles.selectedDate}>
-          {plantedDate !== null ? plantedDate : 'Unknown'}
-        </Text>
+          <Text style={styles.selectedDate}>
+            {plantedDate !== null ? plantedDate : 'Unknown'}
+          </Text>
+        </ScrollView>
 
         <View style={[styles.row, { marginBottom: insets.bottom + 14 }]}>
           <Pressable
@@ -271,11 +278,14 @@ export default function PlantFormModal(props: PlantFormModalProps) {
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
           {picker === 'category' ? (
-            <View style={styles.padded}>
+            <View style={[styles.flex, styles.padded]}>
               <SearchablePicker
                 title="Category"
                 value={category}
                 options={ORCHARD_CATEGORIES}
+                showSearch={false}
+                allowCustom={false}
+                showClear={true}
                 onSelect={(value) => {
                   setCategory(value);
                   if (!isSpeciesConsistentWithCategory(value, speciesCommon)) {
@@ -298,11 +308,14 @@ export default function PlantFormModal(props: PlantFormModalProps) {
               />
             </View>
           ) : picker === 'pollination' ? (
-            <View style={styles.padded}>
+            <View style={[styles.flex, styles.padded]}>
               <SearchablePicker
                 title="Pollination type"
                 value={pollinationType}
                 options={POLLINATION_TYPES}
+                showSearch={false}
+                allowCustom={false}
+                showClear={false}
                 onSelect={(value) => {
                   if (value === null) {
                     setPollinationType(DEFAULT_POLLINATION_TYPE);
@@ -317,10 +330,13 @@ export default function PlantFormModal(props: PlantFormModalProps) {
               />
             </View>
           ) : picker === 'species' ? (
-            <View style={styles.padded}>
+            <View style={[styles.flex, styles.padded]}>
               <SearchablePicker
                 title="Common species"
                 value={speciesCommon}
+                showSearch={true}
+                allowCustom={true}
+                showClear={true}
                 options={
                   category !== null
                     ? getSpeciesForCategory(category)
@@ -341,7 +357,9 @@ export default function PlantFormModal(props: PlantFormModalProps) {
               />
             </View>
           ) : dateOpen ? (
-            <View style={styles.padded}>{renderDatePanel()}</View>
+            <View style={[styles.flex, styles.padded]}>
+              {renderDatePanel()}
+            </View>
           ) : (
             <>
               <View style={[styles.header, styles.padded]}>
@@ -352,7 +370,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                 >
                   <Text style={styles.headerButtonText}>Back</Text>
                 </Pressable>
-                <Text style={styles.heading}>
+                <Text accessibilityRole="header" style={styles.heading}>
                   {mode === 'create' ? 'Add plant' : 'Edit plant'}
                 </Text>
                 <View style={styles.headerButton} />
@@ -362,7 +380,9 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={styles.form}
               >
-                <Text style={styles.sectionTitle}>Name</Text>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>
+                  Name
+                </Text>
 
                 <Text style={styles.label}>Category</Text>
                 <Pressable
@@ -421,9 +441,12 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                     setError(null);
                   }}
                   placeholder="For example: Braeburn"
+                  placeholderTextColor="#595959"
                   accessibilityLabel="Variety"
                   autoCapitalize="words"
                   autoCorrect={false}
+                  returnKeyType="done"
+                  clearButtonMode="while-editing"
                   editable={!saving}
                   style={styles.input}
                 />
@@ -432,7 +455,9 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                   required.
                 </Text>
 
-                <Text style={styles.sectionTitle}>Planted date</Text>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>
+                  Planted date
+                </Text>
                 <View style={styles.dateRow}>
                   <Text style={styles.dateValue}>
                     {plantedDate !== null ? plantedDate : 'Unknown'}
@@ -479,7 +504,9 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                   ) : null}
                 </View>
 
-                <Text style={styles.sectionTitle}>Seasonal activities</Text>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>
+                  Seasonal activities
+                </Text>
                 <Text style={styles.hint}>
                   Tap an activity to choose its months. Months with no selection
                   show None.
@@ -492,7 +519,9 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                   />
                 </View>
 
-                <Text style={styles.sectionTitle}>Other details</Text>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>
+                  Other details
+                </Text>
 
                 <Text style={styles.label}>Pollination type</Text>
                 <Pressable
@@ -519,9 +548,12 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                       value={pollinationTypeOther}
                       onChangeText={setPollinationTypeOther}
                       placeholder="For example: Needs a pear nearby"
+                      placeholderTextColor="#595959"
                       accessibilityLabel="Other pollination description"
                       autoCapitalize="sentences"
                       autoCorrect={false}
+                      returnKeyType="done"
+                      clearButtonMode="while-editing"
                       editable={!saving}
                       style={styles.input}
                     />
@@ -533,9 +565,12 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                   value={pollinationGroup}
                   onChangeText={setPollinationGroup}
                   placeholder="For example: 1, 2, A or B"
+                  placeholderTextColor="#595959"
                   accessibilityLabel="Pollination group"
                   autoCapitalize="characters"
                   autoCorrect={false}
+                  returnKeyType="done"
+                  clearButtonMode="while-editing"
                   editable={!saving}
                   style={styles.input}
                 />
@@ -545,9 +580,12 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                   value={rootstock}
                   onChangeText={setRootstock}
                   placeholder="For example: M9"
+                  placeholderTextColor="#595959"
                   accessibilityLabel="Rootstock"
                   autoCapitalize="words"
                   autoCorrect={false}
+                  returnKeyType="done"
+                  clearButtonMode="while-editing"
                   editable={!saving}
                   style={styles.input}
                 />
@@ -557,6 +595,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                   value={notes}
                   onChangeText={setNotes}
                   placeholder="Anything you want to remember"
+                  placeholderTextColor="#595959"
                   accessibilityLabel="Notes"
                   multiline
                   textAlignVertical="top"
@@ -576,6 +615,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                 <Pressable
                   accessibilityRole="button"
                   disabled={!canSave}
+                  accessibilityState={{ disabled: !canSave }}
                   onPress={() => void save()}
                   style={({ pressed }) => [
                     styles.saveButton,
@@ -683,7 +723,10 @@ const styles = StyleSheet.create({
   placeholder: {
     flex: 1,
     fontSize: 17,
-    color: '#8a8a8a',
+    color: '#595959',
+  },
+  dateScroll: {
+    paddingBottom: 8,
   },
   changeText: {
     fontSize: 14,

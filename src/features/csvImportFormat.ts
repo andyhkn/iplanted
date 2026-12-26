@@ -207,12 +207,6 @@ function addRowHint(collector: Collector, rowNumber: number, text: string): void
   }
 }
 
-function addMoreHint(collector: Collector, text: string): void {
-  if (collector.moreHints.length < 2) {
-    collector.moreHints.push(text);
-  }
-}
-
 function columnIndex(column: string): number {
   return CSV_COLUMNS.indexOf(column);
 }

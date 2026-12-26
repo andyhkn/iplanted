@@ -56,7 +56,13 @@ export default function PlacementControls(props: PlacementControlsProps) {
   }
 
   return (
-    <View style={[styles.panel, { paddingBottom: insets.bottom + 12 }]}>
+    <View
+      style={[
+        styles.panel,
+        mode === 'placing' && styles.darkPanel,
+        { paddingBottom: insets.bottom + 12 },
+      ]}
+    >
       {banner}
       {mode === 'adjusting' ? (
         <>
@@ -84,6 +90,7 @@ export default function PlacementControls(props: PlacementControlsProps) {
             <Pressable
               accessibilityRole="button"
               disabled={!hasCandidate}
+              accessibilityState={{ disabled: !hasCandidate }}
               onPress={onSaveLocation}
               style={({ pressed }) => [
                 styles.button,
@@ -98,47 +105,87 @@ export default function PlacementControls(props: PlacementControlsProps) {
         </>
       ) : mode === 'placing' ? (
         <>
-          {candidateText() !== null ? (
-            <Text style={styles.candidate}>{candidateText()}</Text>
-          ) : null}
-          <Text style={styles.secondaryInstruction}>
-            Or use your current position
-          </Text>
-          {!hasCandidate ? (
-            <Text style={styles.tip}>
-              Zoom in to place near an existing plant
-            </Text>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            disabled={isLocating}
-            onPress={onUseMyLocation}
-            style={({ pressed }) => [
-              styles.wideButton,
-              styles.secondary,
-              styles.useLocationButton,
-              (pressed || isLocating) && styles.pressed,
-            ]}
-          >
-            {isLocating ? (
-              <ActivityIndicator color="#1b5e20" />
-            ) : (
-              <Text style={styles.secondaryText}>Use my location</Text>
-            )}
-          </Pressable>
           {hasCandidate ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={onContinue}
-              style={({ pressed }) => [
-                styles.wideButton,
-                styles.primary,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.primaryText}>Continue</Text>
-            </Pressable>
-          ) : null}
+            <>
+              {candidateText() !== null ? (
+                <Text style={styles.darkCandidate}>{candidateText()}</Text>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                onPress={onContinue}
+                style={({ pressed }) => [
+                  styles.darkContinue,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.darkContinueText}>Continue</Text>
+              </Pressable>
+              <View style={styles.darkSecondaryRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Use my location"
+                  accessibilityState={{ disabled: isLocating, busy: isLocating }}
+                  disabled={isLocating}
+                  onPress={onUseMyLocation}
+                  style={({ pressed }) => [
+                    styles.darkSecondaryButton,
+                    (pressed || isLocating) && styles.pressed,
+                  ]}
+                >
+                  {isLocating ? (
+                    <ActivityIndicator color="#5ce079" />
+                  ) : (
+                    <Text style={styles.darkGreenText}>Use my location</Text>
+                  )}
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={onCancel}
+                  style={({ pressed }) => [
+                    styles.darkSecondaryButton,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={styles.darkCancelText}>Cancel</Text>
+                </Pressable>
+              </View>
+            </>
+          ) : (
+            <>
+              <View style={styles.darkLocationRow}>
+                <Text style={styles.darkLocationText}>
+                  Or use your current position
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Use my location"
+                  accessibilityState={{ disabled: isLocating, busy: isLocating }}
+                  disabled={isLocating}
+                  onPress={onUseMyLocation}
+                  style={({ pressed }) => [
+                    styles.darkLocationButton,
+                    (pressed || isLocating) && styles.pressed,
+                  ]}
+                >
+                  {isLocating ? (
+                    <ActivityIndicator color="#5ce079" />
+                  ) : (
+                    <Text style={styles.darkGreenText}>Use my location</Text>
+                  )}
+                </Pressable>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                onPress={onCancel}
+                style={({ pressed }) => [
+                  styles.darkCancel,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.darkCancelButtonText}>Cancel</Text>
+              </Pressable>
+            </>
+          )}
         </>
       ) : (
         <>
@@ -152,8 +199,20 @@ export default function PlacementControls(props: PlacementControlsProps) {
                 pressed && styles.pressed,
               ]}
             >
-              <SymbolView name="tree.fill" size={24} tintColor="#1b5e20" />
-              <Text style={styles.actionLabel}>Add</Text>
+              <SymbolView
+                name="tree.fill"
+                size={24}
+                tintColor="#1b5e20"
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
+              <Text
+                style={styles.actionLabel}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.35}
+              >
+                Add
+              </Text>
             </Pressable>
 
             <Pressable
@@ -169,14 +228,22 @@ export default function PlacementControls(props: PlacementControlsProps) {
                 name="magnifyingglass"
                 size={24}
                 tintColor="#1b5e20"
+                accessibilityElementsHidden
+                importantForAccessibility="no"
               />
-              <Text style={styles.actionLabel}>Explore</Text>
+              <Text
+                style={styles.actionLabel}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.35}
+              >
+                Explore
+              </Text>
             </Pressable>
 
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Locate me on the map"
-              accessibilityState={{ busy: isLocating }}
+              accessibilityState={{ busy: isLocating, disabled: isLocating }}
               disabled={isLocating}
               onPress={onLocate}
               style={({ pressed }) => [
@@ -188,12 +255,20 @@ export default function PlacementControls(props: PlacementControlsProps) {
                 <ActivityIndicator color="#1b5e20" />
               ) : (
                 <SymbolView
-                  name="location.north"
+                  name="safari"
                   size={24}
                   tintColor="#1b5e20"
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
                 />
               )}
-              <Text style={styles.actionLabel}>Locate</Text>
+              <Text
+                style={styles.actionLabel}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.35}
+              >
+                Locate
+              </Text>
             </Pressable>
 
             <Pressable
@@ -205,8 +280,20 @@ export default function PlacementControls(props: PlacementControlsProps) {
                 pressed && styles.pressed,
               ]}
             >
-              <SymbolView name="gearshape.fill" size={24} tintColor="#1b5e20" />
-              <Text style={styles.actionLabel}>Settings</Text>
+              <SymbolView
+                name="gearshape.fill"
+                size={24}
+                tintColor="#1b5e20"
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
+              <Text
+                style={styles.actionLabel}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.35}
+              >
+                Settings
+              </Text>
             </Pressable>
           </View>
         </>
@@ -226,6 +313,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.94)',
     borderTopLeftRadius: 18,
     borderTopRightRadius: 18,
+  },
+  darkPanel: {
+    backgroundColor: 'rgba(14, 18, 14, 0.88)',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255, 255, 255, 0.18)',
   },
   hint: {
     fontSize: 13,
@@ -257,28 +349,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 10,
   },
-  wideButton: {
-    minHeight: 48,
-    marginTop: 10,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  useLocationButton: {
-    backgroundColor: '#f4f9f5',
-  },
-  secondaryInstruction: {
-    fontSize: 14,
-    color: '#4a4a4a',
-    textAlign: 'center',
-    marginBottom: 2,
-  },
-  tip: {
-    fontSize: 12,
-    color: '#6d6d6d',
-    textAlign: 'center',
-    marginTop: 8,
-  },
   primary: {
     backgroundColor: '#1b5e20',
   },
@@ -286,17 +356,6 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
-  },
-  secondary: {
-    backgroundColor: '#e7f2e8',
-    borderWidth: 1,
-    borderColor: '#1b5e20',
-  },
-  secondaryText: {
-    color: '#1b5e20',
-    fontSize: 15,
-    fontWeight: '600',
-    textAlign: 'center',
   },
   cancel: {
     backgroundColor: '#f2f2f2',
@@ -306,6 +365,78 @@ const styles = StyleSheet.create({
   cancelText: {
     color: '#333',
     fontSize: 15,
+    fontWeight: '600',
+  },
+  // Dark placing overlay
+  darkCandidate: {
+    fontSize: 15,
+    color: '#5ce079',
+    fontWeight: '600',
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  darkContinue: {
+    minHeight: 48,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#2e7d32',
+  },
+  darkContinueText: {
+    color: '#fff',
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  darkSecondaryRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+  },
+  darkSecondaryButton: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  darkGreenText: {
+    color: '#5ce079',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  darkCancelText: {
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  darkLocationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  darkLocationText: {
+    flex: 1,
+    color: '#fff',
+    fontSize: 16,
+  },
+  darkLocationButton: {
+    minHeight: 44,
+    minWidth: 44,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  darkCancel: {
+    minHeight: 48,
+    marginTop: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+  },
+  darkCancelButtonText: {
+    color: '#fff',
+    fontSize: 16,
     fontWeight: '600',
   },
   actionRow: {

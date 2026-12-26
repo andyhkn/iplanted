@@ -15,10 +15,25 @@ export interface SearchablePickerProps {
   options: readonly string[];
   onSelect: (value: string | null) => void;
   onClose: () => void;
+  /** Show the search box. Default true. */
+  showSearch?: boolean;
+  /** Offer the "Other / Unlisted" free-text row. Default true. */
+  allowCustom?: boolean;
+  /** Offer the "Clear ..." row when a value is set. Default true. */
+  showClear?: boolean;
 }
 
 export default function SearchablePicker(props: SearchablePickerProps) {
-  const { title, value, options, onSelect, onClose } = props;
+  const {
+    title,
+    value,
+    options,
+    onSelect,
+    onClose,
+    showSearch = true,
+    allowCustom = true,
+    showClear = true,
+  } = props;
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [customMode, setCustomMode] = useState(false);
@@ -49,7 +64,9 @@ export default function SearchablePicker(props: SearchablePickerProps) {
           >
             <Text style={styles.headerButtonText}>Back</Text>
           </Pressable>
-          <Text style={styles.heading}>Other {title.toLowerCase()}</Text>
+          <Text accessibilityRole="header" style={styles.heading}>
+            Other {title.toLowerCase()}
+          </Text>
           <View style={styles.headerButton} />
         </View>
 
@@ -58,10 +75,13 @@ export default function SearchablePicker(props: SearchablePickerProps) {
           value={customText}
           onChangeText={setCustomText}
           placeholder="Type your own name"
+          placeholderTextColor="#595959"
           accessibilityLabel={`Own ${title.toLowerCase()} name`}
           autoFocus
           autoCapitalize="words"
           autoCorrect={false}
+          returnKeyType="done"
+          clearButtonMode="while-editing"
           style={styles.input}
         />
         <Text style={styles.hint}>
@@ -72,6 +92,7 @@ export default function SearchablePicker(props: SearchablePickerProps) {
         <Pressable
           accessibilityRole="button"
           disabled={trimmed.length === 0}
+          accessibilityState={{ disabled: trimmed.length === 0 }}
           onPress={() => onSelect(trimmed)}
           style={({ pressed }) => [
             styles.useButton,
@@ -84,6 +105,9 @@ export default function SearchablePicker(props: SearchablePickerProps) {
     );
   }
 
+  const showOtherRow = allowCustom;
+  const showClearRow = showClear && value !== null;
+
   return (
     <View style={styles.panel}>
       <View style={styles.header}>
@@ -94,19 +118,26 @@ export default function SearchablePicker(props: SearchablePickerProps) {
         >
           <Text style={styles.headerButtonText}>Back</Text>
         </Pressable>
-        <Text style={styles.heading}>{title}</Text>
+        <Text accessibilityRole="header" style={styles.heading}>
+          {title}
+        </Text>
         <View style={styles.headerButton} />
       </View>
 
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder={`Search ${title.toLowerCase()}`}
-        accessibilityLabel={`Search ${title.toLowerCase()}`}
-        autoCapitalize="none"
-        autoCorrect={false}
-        style={styles.input}
-      />
+      {showSearch ? (
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder={`Search ${title.toLowerCase()}`}
+          placeholderTextColor="#595959"
+          accessibilityLabel={`Search ${title.toLowerCase()}`}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="search"
+          clearButtonMode="while-editing"
+          style={styles.input}
+        />
+      ) : null}
 
       <ScrollView
         keyboardShouldPersistTaps="handled"
@@ -117,13 +148,16 @@ export default function SearchablePicker(props: SearchablePickerProps) {
       >
         {filtered.map((option) => {
           const selected = option === value;
+          const isLast = !showOtherRow && !showClearRow;
           return (
             <Pressable
               key={option}
               accessibilityRole="button"
+              accessibilityState={{ selected }}
               onPress={() => onSelect(option)}
               style={({ pressed }) => [
                 styles.row,
+                isLast && styles.rowLast,
                 selected && styles.rowSelected,
                 pressed && styles.pressed,
               ]}
@@ -134,25 +168,38 @@ export default function SearchablePicker(props: SearchablePickerProps) {
           );
         })}
 
-        {filtered.length === 0 ? (
+        {filtered.length === 0 && showSearch ? (
           <Text style={styles.empty}>
-            No matches. Choose Other / Unlisted to type your own.
+            {allowCustom
+              ? 'No matches. Choose Other / Unlisted to type your own.'
+              : 'No matches.'}
           </Text>
         ) : null}
 
-        <Pressable
-          accessibilityRole="button"
-          onPress={startCustom}
-          style={({ pressed }) => [styles.row, styles.otherRow, pressed && styles.pressed]}
-        >
-          <Text style={styles.otherText}>Other / Unlisted</Text>
-        </Pressable>
+        {showOtherRow ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={startCustom}
+            style={({ pressed }) => [
+              styles.row,
+              styles.otherRow,
+              !showClearRow && styles.rowNoBorder,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.otherText}>Other / Unlisted</Text>
+          </Pressable>
+        ) : null}
 
-        {value !== null ? (
+        {showClearRow ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => onSelect(null)}
-            style={({ pressed }) => [styles.row, styles.clearRow, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.row,
+              styles.clearRow,
+              pressed && styles.pressed,
+            ]}
           >
             <Text style={styles.clearText}>Clear {title.toLowerCase()}</Text>
           </Pressable>
@@ -216,11 +263,16 @@ const styles = StyleSheet.create({
     minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#d6d6d6',
+  },
+  rowLast: {
+    borderBottomWidth: 0,
+  },
+  rowNoBorder: {
+    borderBottomWidth: 0,
   },
   rowSelected: {
     backgroundColor: '#e7f2e8',
@@ -240,13 +292,13 @@ const styles = StyleSheet.create({
   },
   empty: {
     fontSize: 14,
-    color: '#666',
+    color: '#555',
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
   otherRow: {
-    borderBottomWidth: 0,
     marginTop: 8,
+    borderBottomWidth: 0,
   },
   otherText: {
     fontSize: 17,

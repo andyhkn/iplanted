@@ -8,11 +8,14 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 2. If the CLI can't find docs for this SDK, use the major version of `expo` in `package.json` to fetch `https://docs.expo.dev/versions/v<major>.0.0/`.
 3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
 
-## Navigation & Routing
+## Architecture
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+- This app does **not** use Expo Router. The entry is `index.ts`, which registers `App.tsx`.
+- `App.tsx` is one screen: a map with a small state machine (`UiState`) that opens React Native `<Modal>` full-screen views. Do not add routes or a navigation library.
+- UI components live in `src/components/`. Shared primitives (modal shell, header, button, section header, select field, list row) live in `src/components/ui/`.
+- Design tokens and theming live in `src/theme/`: `tokens.ts` (spacing, radii, type, colours, overlay colours), `ThemeProvider.tsx` (`useTheme`, `useThemedStyles`), `useTextScale.ts` (Dynamic Type breakpoints).
+- Never stack React Native `<Modal>`s. Swap content inside the one open modal instead.
+- Keep `userInterfaceStyle` as `"light"` in `app.json` until the dark theme work is planned.
 
 ## Expo Services
 
@@ -25,10 +28,11 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## Rules
 
+- Keep `src/domain/`, `src/utils/`, `src/db/`, `src/features/csvFormat.ts` and `src/features/csvImportFormat.ts` free of React Native, theme and UI imports. `tsconfig.test.json` compiles them for Node's test runner with no DOM and no native modules.
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library, run `npx @expo/agent-cli status` to learn whether the app is compatible with Expo Go or needs a development build.
 - Install packages with `npx @expo/agent-cli install <package>`, never with npm, yarn, pnpm, or bun add. It resolves SDK-compatible versions.
-- Before you declare a task done, run `npx @expo/agent-cli typecheck` and `npx @expo/agent-cli lint`.
+- Before you declare a task done, run the checks this repo actually has: `npx tsc --noEmit`, `npm test`, `npx expo export --platform ios`, and `npx expo-doctor`. There is no `lint` script, so do not invent one.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies.
 
 <!-- BEGIN EXPO AGENT CLI MANAGED BLOCK -->
@@ -66,7 +70,11 @@ For work on Expo apps or Expo Services, start with the `expo-overview` skill. If
 
 ## Package skills
 
-No package skills are available.
+Before using or modifying a package listed below, read its relevant skill for package-specific guidance.
+
+| Package | Skill | Read |
+| --- | --- | --- |
+| expo-sqlite | expo-sqlite | [node_modules/expo-sqlite/skills/expo-sqlite/SKILL.md](node_modules/expo-sqlite/skills/expo-sqlite/SKILL.md) |
 
 Run `npx @expo/agent-cli skills:sync` after changing dependencies to refresh this index. Run `npx @expo/agent-cli skills:list` to see available package skills.
 

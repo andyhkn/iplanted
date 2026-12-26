@@ -1,5 +1,5 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import MapView, {
   Marker,
   type MapPressEvent,
@@ -89,8 +89,6 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
       }
     };
 
-    const showHint = mode === 'placing' || mode === 'adjusting';
-
     return (
       <View style={styles.container}>
         <MapView
@@ -137,14 +135,6 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
             />
           ) : null}
         </MapView>
-
-        {showHint ? (
-          <View style={styles.hint} pointerEvents="none">
-            <Text style={styles.hintText}>
-              Zoom in to place near an existing plant
-            </Text>
-          </View>
-        ) : null}
       </View>
     );
   },
@@ -153,23 +143,6 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  hint: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: 200,
-    alignItems: 'center',
-  },
-  hintText: {
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    color: '#fff',
-    fontSize: 15,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    overflow: 'hidden',
-    textAlign: 'center',
   },
 });
 

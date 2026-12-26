@@ -18,6 +18,7 @@ import OrchardMap, {
 import PlacementControls from './src/components/PlacementControls';
 import PlantDetailModal from './src/components/PlantDetailModal';
 import SpeciesFilterModal from './src/components/SpeciesFilterModal';
+import SettingsModal from './src/components/SettingsModal';
 import PlantFormModal, {
   type PlantFormValues,
 } from './src/components/PlantFormModal';
@@ -51,7 +52,8 @@ type UiState =
   | { kind: 'viewing'; plantId: string }
   | { kind: 'editing'; plantId: string }
   | { kind: 'adjusting'; plantId: string; candidate: PlantCandidate | null }
-  | { kind: 'filtering' };
+  | { kind: 'filtering' }
+  | { kind: 'settings' };
 
 type BootState =
   | { kind: 'loading' }
@@ -237,7 +239,7 @@ function OrchardScreen({
     }
   }
 
-  function handleDropPin() {
+  function handleAddPlacing() {
     cancelPendingGps();
     setNotice(null);
     setUi({ kind: 'placing', candidate: null });
@@ -305,15 +307,15 @@ function OrchardScreen({
         accuracy_m: candidate.accuracy_m,
       });
       await refreshPlants();
-      const ageFilterCleared =
+      const filterCleared =
         filterSpecies !== null &&
         !speciesMatchesFilter(saved.species_common, filterSpecies);
-      if (ageFilterCleared) {
+      if (filterCleared) {
         setFilterSpecies(null);
       }
       setUi({ kind: 'idle' });
       setNotice(
-        ageFilterCleared
+        filterCleared
           ? 'Filter cleared so you can see your saved plant'
           : 'Plant saved.',
       );
@@ -336,15 +338,15 @@ function OrchardScreen({
         throw new Error('This plant is no longer in the list.');
       }
       await refreshPlants();
-      const ageFilterCleared =
+      const filterCleared =
         filterSpecies !== null &&
         !speciesMatchesFilter(updated.species_common, filterSpecies);
-      if (ageFilterCleared) {
+      if (filterCleared) {
         setFilterSpecies(null);
       }
       setUi({ kind: 'viewing', plantId: active.plantId });
       setNotice(
-        ageFilterCleared
+        filterCleared
           ? 'Filter cleared so you can see your saved plant'
           : 'Plant updated.',
       );
@@ -418,6 +420,15 @@ function OrchardScreen({
   function handleOpenFilter() {
     setNotice(null);
     setUi({ kind: 'filtering' });
+  }
+
+  function handleOpenSettings() {
+    setNotice(null);
+    setUi({ kind: 'settings' });
+  }
+
+  function handleCloseSettings() {
+    setUi({ kind: 'idle' });
   }
 
   function handleSelectFilter(species: string | null) {
@@ -584,7 +595,7 @@ function OrchardScreen({
           pointerEvents="none"
         >
           <Text style={styles.noticeText}>
-            No plants yet - tap Locate Me or Drop Pin Here
+            No plants yet - tap Add to place your first plant
           </Text>
         </View>
       ) : null}
@@ -597,13 +608,12 @@ function OrchardScreen({
         candidateAccuracy={candidate?.accuracy_m ?? null}
         activeFilterLabel={
           filterSpecies !== null
-            ? `${visiblePlants.length} / ${plants.length}`
+            ? `${visiblePlants.length} of ${plants.length}`
             : null
         }
-        isExporting={isExporting}
-        onOpenFilter={handleOpenFilter}
-        onExportCsv={() => void handleExportCsv()}
-        onDropPin={handleDropPin}
+        onAdd={handleAddPlacing}
+        onExplore={handleOpenFilter}
+        onSettings={handleOpenSettings}
         onLocateMe={() => void handleLocateMe()}
         onUseMyLocation={() => void handleUseMyLocation()}
         onCancel={
@@ -634,6 +644,15 @@ function OrchardScreen({
           totalCount={plants.length}
           onSelect={handleSelectFilter}
           onClose={() => setUi({ kind: 'idle' })}
+        />
+      ) : null}
+
+      {ui.kind === 'settings' ? (
+        <SettingsModal
+          plantCount={plants.length}
+          isExporting={isExporting}
+          onExport={() => void handleExportCsv()}
+          onClose={handleCloseSettings}
         />
       ) : null}
 

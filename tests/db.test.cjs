@@ -106,12 +106,12 @@ function fullRecord(overrides = {}) {
   };
 }
 
-test('migration creates schema v3 with foreign keys on and is idempotent', async () => {
+test('migration creates schema v4 with foreign keys on and is idempotent', async () => {
   const db = openNodeDatabase();
   assert.equal(await getSchemaVersion(db), 0);
   await migrate(db);
   assert.equal(await getSchemaVersion(db), SCHEMA_VERSION);
-  assert.equal(SCHEMA_VERSION, 3);
+  assert.equal(SCHEMA_VERSION, 4);
 
   const pragma = await db.getFirstAsync('PRAGMA foreign_keys');
   assert.equal(pragma.foreign_keys, 1);
@@ -124,11 +124,11 @@ test('migration creates schema v3 with foreign keys on and is idempotent', async
   assert.ok(names.includes('plant_activities'));
 
   await migrate(db);
-  assert.equal(await getSchemaVersion(db), 3);
+  assert.equal(await getSchemaVersion(db), 4);
   await db.closeAsync();
 });
 
-test('an old v1 database resets cleanly to v3', async () => {
+test('an old v1 database resets cleanly to v4', async () => {
   const db = openNodeDatabase();
   await db.execAsync(`
     CREATE TABLE plants (
@@ -140,7 +140,7 @@ test('an old v1 database resets cleanly to v3', async () => {
   await db.execAsync('PRAGMA user_version = 1');
 
   await migrate(db);
-  assert.equal(await getSchemaVersion(db), 3);
+  assert.equal(await getSchemaVersion(db), 4);
   const count = await db.getFirstAsync('SELECT COUNT(*) AS n FROM plants');
   assert.equal(count.n, 0);
   const activities = await db.getFirstAsync(
@@ -150,7 +150,7 @@ test('an old v1 database resets cleanly to v3', async () => {
   await db.closeAsync();
 });
 
-test('a v2 database with records resets cleanly to v3', async () => {
+test('a v2 database with records resets cleanly to v4', async () => {
   const db = openNodeDatabase();
   await db.execAsync(`
     CREATE TABLE plants (
@@ -174,7 +174,7 @@ test('a v2 database with records resets cleanly to v3', async () => {
   await db.execAsync('PRAGMA user_version = 2');
 
   await migrate(db);
-  assert.equal(await getSchemaVersion(db), 3);
+  assert.equal(await getSchemaVersion(db), 4);
   const count = await db.getFirstAsync('SELECT COUNT(*) AS n FROM plants');
   assert.equal(count.n, 0);
   const activityCount = await db.getFirstAsync(
@@ -191,7 +191,50 @@ test('a v2 database with records resets cleanly to v3', async () => {
   await db.closeAsync();
 });
 
-test('re-running migrate at v3 keeps the saved rows', async () => {
+test('a v3 database with records resets cleanly to v4', async () => {
+  const db = openNodeDatabase();
+  await db.execAsync(`
+    CREATE TABLE plants (
+      id TEXT PRIMARY KEY NOT NULL,
+      category TEXT
+    );
+    CREATE TABLE plant_activities (
+      plant_id TEXT NOT NULL,
+      activity_type TEXT NOT NULL,
+      month INTEGER NOT NULL
+    );
+  `);
+  await db.runAsync("INSERT INTO plants (id, category) VALUES ('old', 'Vines')");
+  await db.runAsync(
+    "INSERT INTO plant_activities (plant_id, activity_type, month) VALUES ('old', 'harvest', 3)",
+  );
+  await db.execAsync('PRAGMA user_version = 3');
+
+  await migrate(db);
+  assert.equal(await getSchemaVersion(db), 4);
+  const count = await db.getFirstAsync('SELECT COUNT(*) AS n FROM plants');
+  assert.equal(count.n, 0);
+  const activityCount = await db.getFirstAsync(
+    'SELECT COUNT(*) AS n FROM plant_activities',
+  );
+  assert.equal(activityCount.n, 0);
+
+  for (const category of ['Vines', 'Herbs and spices']) {
+    const insert = insertStatement({ category });
+    await assert.rejects(
+      () => db.runAsync(insert.sql, insert.params),
+      undefined,
+      category,
+    );
+  }
+  for (const category of ['Fruit', 'Nut', 'Berries', 'Other']) {
+    const insert = insertStatement({ id: `ok-${category}`, category });
+    await db.runAsync(insert.sql, insert.params);
+  }
+  await db.closeAsync();
+});
+
+test('re-running migrate at v4 keeps the saved rows', async () => {
   const db = await freshDatabase();
   const repository = makeRepository(db);
   await repository.createPlant({
@@ -224,6 +267,8 @@ test('CHECK constraints reject bad data on real SQLite', async () => {
     [{ id: '  ' }],
     [{ created_at: ' ' }],
     [{ category: 'Fruit tree' }],
+    [{ category: 'Vines' }],
+    [{ category: 'Herbs and spices' }],
     [{ pollination_type: 'Sometimes' }],
     [{ pollination_type: 'Unknown', pollination_type_other: 'Bee' }],
     [{ pollination_type: 'Self-fertile', pollination_type_other: 'Bee' }],
@@ -525,7 +570,7 @@ test('replaceAllPlants swaps every record and activity in one transaction', asyn
   const first = fullRecord({ id: 'replace-1' });
   const second = fullRecord({
     id: 'replace-2',
-    category: 'Vines',
+    category: 'Fruit',
     species_common: 'Grape',
     variety: 'Māori grape',
     latitude: -41.29,

@@ -224,14 +224,22 @@ test('display label follows variety, species, category, unnamed', () => {
   );
 });
 
-test('detail title joins species and variety without a stray comma', () => {
+test('detail title puts the variety before the common name', () => {
   assert.equal(
     getDetailTitle({
       category: 'Fruit',
       species_common: 'Apple',
       variety: 'Braeburn',
     }),
-    'Apple, Braeburn',
+    'Braeburn Apple',
+  );
+  assert.equal(
+    getDetailTitle({
+      category: 'Fruit',
+      species_common: 'Avocado',
+      variety: 'Hass',
+    }),
+    'Hass Avocado',
   );
   assert.equal(
     getDetailTitle({ category: 'Fruit', species_common: 'Apple', variety: null }),
@@ -255,7 +263,7 @@ test('detail title joins species and variety without a stray comma', () => {
       species_common: ' Apple ',
       variety: '  Braeburn  ',
     }),
-    'Apple, Braeburn',
+    'Braeburn Apple',
   );
   assert.equal(
     getDetailTitle({ category: 'Fruit', species_common: ' ', variety: ' ' }),
@@ -367,15 +375,8 @@ test('species group is case-insensitive and keeps a preferred label', () => {
   assert.deepEqual(groupSpeciesCommon([null, '', '  ']), []);
 });
 
-test('taxonomy has the 6 approved categories and no duplicates', () => {
-  assert.deepEqual([...ORCHARD_CATEGORIES], [
-    'Fruit',
-    'Nut',
-    'Berries',
-    'Vines',
-    'Herbs and spices',
-    'Other',
-  ]);
+test('taxonomy has the 4 approved categories and no duplicates', () => {
+  assert.deepEqual([...ORCHARD_CATEGORIES], ['Fruit', 'Nut', 'Berries', 'Other']);
 
   const all = [];
   for (const category of ORCHARD_CATEGORIES) {
@@ -390,6 +391,27 @@ test('taxonomy has the 6 approved categories and no duplicates', () => {
   }
   assert.equal(new Set(all).size, all.length, 'no species appears twice');
   assert.equal(new Set(all).size, COMMON_SPECIES.length);
+  assert.equal(COMMON_SPECIES.length, 87);
+  assert.equal(getSpeciesForCategory('Fruit').length, 40);
+  assert.equal(getSpeciesForCategory('Nut').length, 9);
+  assert.equal(getSpeciesForCategory('Berries').length, 24);
+  assert.equal(getSpeciesForCategory('Other').length, 14);
+
+  for (const species of ['Grape', 'Kiwifruit', 'Passionfruit']) {
+    assert.equal(findCategoryForSpecies(species), 'Fruit', species);
+    assert.ok(getSpeciesForCategory('Fruit').includes(species), species);
+  }
+  for (const species of ['Rosemary', 'Kawakawa', 'Sage']) {
+    assert.equal(findCategoryForSpecies(species), 'Other', species);
+    assert.ok(getSpeciesForCategory('Other').includes(species), species);
+  }
+  for (const species of ['Horseradish', 'Rhubarb', 'Neem', 'Shea', 'Wasabi']) {
+    assert.equal(getPreferredSpeciesLabel(species), null, species);
+  }
+  assert.deepEqual(getSpeciesForCategory('Vines'), []);
+  assert.deepEqual(getSpeciesForCategory('Herbs and spices'), []);
+  assert.equal(isValidCategory('Vines'), false);
+  assert.equal(isValidCategory('Herbs and spices'), false);
 });
 
 test('berry list includes Blackcurrant and stays alphabetical', () => {
@@ -406,7 +428,7 @@ test('known species keep their canonical spelling and category', () => {
   assert.equal(getPreferredSpeciesLabel('unknown fruit'), null);
   assert.equal(findCategoryForSpecies('wineberry (makomako)'), 'Berries');
   assert.equal(findCategoryForSpecies('Tea'), 'Other');
-  assert.equal(isValidCategory('herbs and spices'), true);
+  assert.equal(isValidCategory('berries'), true);
   assert.equal(isValidCategory('Fruit tree'), false);
 });
 

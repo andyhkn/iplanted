@@ -192,7 +192,6 @@ function readMonths(value: string): number[] | null {
 interface Collector {
   messages: string[];
   rowHints: string[];
-  moreHints: string[];
 }
 
 function addMessage(collector: Collector, message: string): void {
@@ -260,7 +259,7 @@ export function parseCsvImport(text: string): CsvImportResult {
     return fail(MESSAGES.tooManyRows);
   }
 
-  const collector: Collector = { messages: [], rowHints: [], moreHints: [] };
+  const collector: Collector = { messages: [], rowHints: [] };
   const plants: PlantRecord[] = [];
   const seenIds = new Map<string, number>();
   let activityCount = 0;

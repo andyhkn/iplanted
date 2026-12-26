@@ -292,10 +292,10 @@ test('category, common name, month and activity combine', () => {
 });
 
 test('matching ignores case and extra spaces', () => {
-  const plant = makePlant({ category: 'herbs AND spices', species_common: '  Mint ' });
+  const plant = makePlant({ category: 'OTHER', species_common: '  Rosemary ' });
   const filter = createExploreFilter({
-    category: 'Herbs and spices',
-    speciesCommon: 'mint   ',
+    category: 'Other',
+    speciesCommon: 'rosemary   ',
   });
   assert.equal(plantMatchesExploreFilter(plant, filter, DECEMBER), true);
 });
@@ -316,7 +316,7 @@ test('filterPlants keeps every plant when nothing is set and can return none', (
 
   const none = filterPlants(
     plants,
-    createExploreFilter({ category: 'Vines', activities: ['prune'] }),
+    createExploreFilter({ category: 'Berries', activities: ['prune'] }),
     DECEMBER,
   );
   assert.equal(none.length, 0);
@@ -325,7 +325,7 @@ test('filterPlants keeps every plant when nothing is set and can return none', (
 test('species options follow the category and include custom saved species', () => {
   const plants = [
     makePlant({ id: 'custom-fruit', category: 'Fruit', species_common: 'Plumcot' }),
-    makePlant({ id: 'custom-herb', category: 'Herbs and spices', species_common: 'Kawakawa' }),
+    makePlant({ id: 'custom-herb', category: 'Other', species_common: 'Kawakawa' }),
   ];
 
   const all = getExploreSpeciesOptions(null, plants);
@@ -362,5 +362,5 @@ test('filters compare by value and copy safe', () => {
   assert.equal(exploreFiltersEqual(left, right), false);
   assert.equal(left.activities.length, 2);
   assert.equal(isExploreFilterActive(left), true);
-  assert.equal(COMMON_SPECIES.length > 100, true);
+  assert.equal(COMMON_SPECIES.length, 87);
 });

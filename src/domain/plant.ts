@@ -81,14 +81,14 @@ export function getDisplayLabel(plant: PlantIdentification): string {
 }
 
 /**
- * Heading for the Detail screen: species and variety together, then each one
- * alone, then the category. Empty parts never leave a stray comma.
+ * Heading for the Detail screen: variety then common name (for example
+ * "Granny Smith Apple"), then each one alone, then the category.
  */
 export function getDetailTitle(plant: PlantIdentification): string {
   const species = plant.species_common?.trim() ?? '';
   const variety = plant.variety?.trim() ?? '';
   if (species && variety) {
-    return `${species}, ${variety}`;
+    return `${variety} ${species}`;
   }
   if (species) {
     return species;

@@ -15,7 +15,6 @@ export interface PlacementControlsProps {
   banner?: ReactNode;
   onAdd: () => void;
   onExplore: () => void;
-  onLocate: () => void;
   onSettings: () => void;
   onUseMyLocation: () => void;
   onCancel: () => void;
@@ -34,7 +33,6 @@ export default function PlacementControls(props: PlacementControlsProps) {
     banner,
     onAdd,
     onExplore,
-    onLocate,
     onSettings,
     onUseMyLocation,
     onCancel,
@@ -200,7 +198,7 @@ export default function PlacementControls(props: PlacementControlsProps) {
               ]}
             >
               <SymbolView
-                name="tree.fill"
+                name="plus"
                 size={24}
                 tintColor="#1b5e20"
                 accessibilityElementsHidden
@@ -242,38 +240,7 @@ export default function PlacementControls(props: PlacementControlsProps) {
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Locate me on the map"
-              accessibilityState={{ busy: isLocating, disabled: isLocating }}
-              disabled={isLocating}
-              onPress={onLocate}
-              style={({ pressed }) => [
-                styles.action,
-                (pressed || isLocating) && styles.pressed,
-              ]}
-            >
-              {isLocating ? (
-                <ActivityIndicator color="#1b5e20" />
-              ) : (
-                <SymbolView
-                  name="safari"
-                  size={24}
-                  tintColor="#1b5e20"
-                  accessibilityElementsHidden
-                  importantForAccessibility="no"
-                />
-              )}
-              <Text
-                style={styles.actionLabel}
-                numberOfLines={1}
-                maxFontSizeMultiplier={1.35}
-              >
-                Locate
-              </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Settings"
+              accessibilityLabel="More"
               onPress={onSettings}
               style={({ pressed }) => [
                 styles.action,
@@ -281,7 +248,7 @@ export default function PlacementControls(props: PlacementControlsProps) {
               ]}
             >
               <SymbolView
-                name="gearshape.fill"
+                name="ellipsis"
                 size={24}
                 tintColor="#1b5e20"
                 accessibilityElementsHidden
@@ -292,7 +259,7 @@ export default function PlacementControls(props: PlacementControlsProps) {
                 numberOfLines={1}
                 maxFontSizeMultiplier={1.35}
               >
-                Settings
+                More
               </Text>
             </Pressable>
           </View>

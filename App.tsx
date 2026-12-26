@@ -639,27 +639,55 @@ function OrchardScreen({
         style={[styles.topStack, { paddingTop: insets.top + 8 }]}
         pointerEvents="box-none"
       >
-        {ui.kind === 'placing' ? (
-          <View style={styles.placingHeader} pointerEvents="none">
-            <Text accessibilityRole="header" style={styles.placingTitle}>
-              Add a plant
-            </Text>
-          </View>
+        {ui.kind === 'idle' ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Locate me on the map"
+            accessibilityState={{ disabled: isLocating, busy: isLocating }}
+            disabled={isLocating}
+            onPress={() => void handleLocateMe()}
+            style={({ pressed }) => [
+              styles.compass,
+              (pressed || isLocating) && styles.pressed,
+            ]}
+          >
+            {isLocating ? (
+              <ActivityIndicator color="#1b5e20" />
+            ) : (
+              <SymbolView
+                name="safari"
+                size={24}
+                tintColor="#1b5e20"
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
+            )}
+          </Pressable>
         ) : null}
 
-        {notice !== null ? (
-          <View style={styles.notice} pointerEvents="none">
-            <Text style={styles.noticeText}>{notice}</Text>
-          </View>
-        ) : null}
+        <View style={styles.topBanners} pointerEvents="box-none">
+          {ui.kind === 'placing' ? (
+            <View style={styles.placingHeader} pointerEvents="none">
+              <Text accessibilityRole="header" style={styles.placingTitle}>
+                Add a plant
+              </Text>
+            </View>
+          ) : null}
 
-        {plants.length === 0 && ui.kind === 'idle' && notice === null ? (
-          <View style={styles.notice} pointerEvents="none">
-            <Text style={styles.noticeText}>
-              No plants yet - tap Add to place your first plant
-            </Text>
-          </View>
-        ) : null}
+          {notice !== null ? (
+            <View style={styles.notice} pointerEvents="none">
+              <Text style={styles.noticeText}>{notice}</Text>
+            </View>
+          ) : null}
+
+          {plants.length === 0 && ui.kind === 'idle' && notice === null ? (
+            <View style={styles.notice} pointerEvents="none">
+              <Text style={styles.noticeText}>
+                No plants yet - tap Add to place your first plant
+              </Text>
+            </View>
+          ) : null}
+        </View>
       </View>
 
       {ui.kind === 'placing' && ui.candidate === null ? (
@@ -712,7 +740,6 @@ function OrchardScreen({
         }
         onAdd={handleAddPlacing}
         onExplore={handleOpenExplore}
-        onLocate={() => void handleLocateMe()}
         onSettings={handleOpenSettings}
         onUseMyLocation={() => void handleUseMyLocation()}
         onCancel={
@@ -868,6 +895,31 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingLeft: 16,
+    paddingRight: 16,
+  },
+  topBanners: {
+    flex: 1,
+  },
+  compass: {
+    width: 46,
+    height: 46,
+    minWidth: 46,
+    minHeight: 46,
+    borderRadius: 23,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(0, 0, 0, 0.25)',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
   },
   placingHeader: {
     alignSelf: 'flex-start',
@@ -916,7 +968,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   notice: {
-    marginHorizontal: 16,
     marginBottom: 8,
     backgroundColor: 'rgba(0, 0, 0, 0.78)',
     borderRadius: 10,

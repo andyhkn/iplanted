@@ -14,14 +14,24 @@ import { useReduceMotion } from '../hooks/useReduceMotion';
 export interface SettingsModalProps {
   plantCount: number;
   isExporting: boolean;
+  isImporting: boolean;
   onExport: () => void;
+  onImport: () => void;
   onClose: () => void;
 }
 
 export default function SettingsModal(props: SettingsModalProps) {
-  const { plantCount, isExporting, onExport, onClose } = props;
+  const {
+    plantCount,
+    isExporting,
+    isImporting,
+    onExport,
+    onImport,
+    onClose,
+  } = props;
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
+  const busy = isExporting || isImporting;
 
   return (
     <Modal
@@ -43,12 +53,12 @@ export default function SettingsModal(props: SettingsModalProps) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Export plant data as CSV"
-            accessibilityState={{ disabled: isExporting }}
-            disabled={isExporting}
+            accessibilityState={{ disabled: busy }}
+            disabled={busy}
             onPress={onExport}
             style={({ pressed }) => [
               styles.row,
-              (pressed || isExporting) && styles.pressed,
+              (pressed || busy) && styles.pressed,
             ]}
           >
             <SymbolView
@@ -66,14 +76,46 @@ export default function SettingsModal(props: SettingsModalProps) {
             {isExporting ? (
               <ActivityIndicator color="#1b5e20" />
             ) : (
-              <SymbolView
-                name="chevron.right"
-                size={16}
-                tintColor="#8a8a8a"
-              />
+              <SymbolView name="chevron.right" size={16} tintColor="#8a8a8a" />
+            )}
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Import plant data from a CSV file"
+            accessibilityState={{ disabled: busy }}
+            disabled={busy}
+            onPress={onImport}
+            style={({ pressed }) => [
+              styles.row,
+              styles.rowTop,
+              (pressed || busy) && styles.pressed,
+            ]}
+          >
+            <SymbolView
+              name="square.and.arrow.down"
+              size={22}
+              tintColor="#1b5e20"
+              style={styles.rowIcon}
+            />
+            <View style={styles.rowText}>
+              <Text style={styles.rowLabel}>Import plant data (CSV)</Text>
+              <Text style={styles.rowHint}>
+                Replaces every plant on this iPhone with the plants in the file.
+              </Text>
+            </View>
+            {isImporting ? (
+              <ActivityIndicator color="#1b5e20" />
+            ) : (
+              <SymbolView name="chevron.right" size={16} tintColor="#8a8a8a" />
             )}
           </Pressable>
         </View>
+
+        <Text style={styles.warning}>
+          Import replaces your plant records. Export a copy first if you are not
+          sure.
+        </Text>
 
         <View style={styles.spacer} />
 
@@ -125,6 +167,10 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 12,
   },
+  rowTop: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#d6d6d6',
+  },
   rowIcon: {
     width: 26,
   },
@@ -139,6 +185,12 @@ const styles = StyleSheet.create({
     marginTop: 3,
     fontSize: 13,
     color: '#666',
+    lineHeight: 18,
+  },
+  warning: {
+    marginTop: 10,
+    fontSize: 13,
+    color: '#8a5300',
     lineHeight: 18,
   },
   spacer: {

@@ -2,9 +2,9 @@
 
 ## Data safety warning
 
-- **Records entered in Expo Go are for testing only.** They live inside Expo Go, not inside your future standalone app.
-- **CSV exports cannot be re-imported in version 1.** A CSV is a backup you can open in Numbers or Excel, not a restore file.
+- **Records entered in Expo Go are for testing only.** They live inside Expo Go, not inside your future standalone app. Export the CSV before you stop using Expo Go.
 - **In the final standalone app, deleting the app permanently erases all plant records.** Changing `ios.bundleIdentifier` creates a separate app with no existing data.
+- **Import deletes and replaces everything.** It is a full restore, not a merge.
 - Keep iCloud Device Backup enabled on the final app, and export the CSV regularly.
 - **TODO before the first EAS build:** replace `"nz.placeholder.iPlanted"` in `app.json` with the permanent bundle ID, then complete the Appendix A steps below.
 
@@ -12,10 +12,10 @@
 
 iPlanted is a single-screen iPhone app for a home orchard. It stores plants in a local SQLite database and shows them on an Apple Maps hybrid satellite map.
 
-- **Drop Pin Here** places a new plant by tapping the map.
-- **Locate Me** centres the map on your current location.
-- **Filter** hides plants by common species and shows a visible/total count.
-- **Export CSV** writes a UTF-8 CSV and opens the iOS share sheet.
+- **Add** places a new plant by tapping the map.
+- **Explore** filters by category, common name, this month or next month, and seasonal activities, then shows only the matching pins.
+- **Locate Me** (inside Explore) centres the map on your current location and keeps your chosen filters.
+- **Settings** exports and imports the CSV.
 
 Each plant has three independent identification fields: category, common species and variety. At least one is required. The optional planted date is a local calendar date. Rootstock, pollination and notes are optional.
 
@@ -57,7 +57,28 @@ npx expo-doctor
 - Typical phone GPS accuracy outdoors is about 3 to 10 m, and it is worse under tree canopy. The app shows the reported accuracy and lets you tap to refine.
 - There is no map clustering. Very close pins can overlap.
 - CSV files cannot be imported in version 1.
-- Filters use common species only. There are no category or variety filters.
+- Explore filters use category, common name and seasonal activities. There is no variety search.
+
+## CSV format (version 2)
+
+The export is UTF-8 with a byte-order mark, CRLF line endings and one header row.
+
+```text
+id,category,species_common,variety,planted_date,latitude,longitude,accuracy_m,location_source,rootstock,pollination,notes,created_at,updated_at,flowering_months,spray_months,fruit_thinning_months,feed_months,harvest_months,prune_months
+```
+
+- **Months** use semicolons and sorted numbers, for example `9;10;11`. An empty cell means no month. Hyphens and slashes are never used, because Numbers and Excel turn them into dates.
+- **Your text is protected.** A text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so a spreadsheet cannot run it as a formula. The numeric and month columns are never changed.
+- **Import removes exactly one leading `'`** when the cell matches `'` followed by `=`, `+`, `-`, `@`, a tab or a carriage return. This is why a note that really starts with `=` comes back as `=` and not as `'=`.
+- **The file name** stays `orchard-plants-YYYY-MM-DD.csv`.
+
+### Import rules
+
+- The header row must be exactly the 20 columns above, in this order. Anything else is refused as "not an iPlanted CSV file".
+- The whole file is checked before the database is touched. Bad rows are refused with a short message and up to five row hints, for example `Row 4: Apple belongs under Fruit, not Nut.`
+- Checks: unique non-empty `id`; at least one of category, common species or variety; a known category; a species that matches its category; a real `planted_date`; latitude in -90 to 90 and longitude in -180 to 180; `location_source` of `gps` or `manual`; no `accuracy_m` on a manual position; months from 1 to 12 with no repeats; valid `created_at` and `updated_at` times.
+- A valid file asks for confirmation, then **deletes every plant and activity and inserts the file**, all inside one transaction. If anything fails, the old records come back unchanged.
+- A file with only the header row is valid. It replaces your plants with an empty list, so the warning says so first.
 
 ## Appendix A: later switch to a paid Apple account
 
@@ -81,7 +102,8 @@ Do **not** run these steps during the Expo Go preview. Run them only when the pa
    ```
 
 5. Link the Expo and Apple accounts, run `eas init`, then `eas build --profile preview --platform ios`, and install the build on the iPhone.
-6. Run the checks that Expo Go cannot cover:
+6. Check the `expo-location` plugin options against the SDK 58 types: confirm `locationAlwaysPermission` is still accepted (it is deprecated in newer versions), and add `locationFullAccuracyPermission: false` and `motionUsagePermission: false` if the types expose them. Keep the custom prompt text.
+7. Run the checks that Expo Go cannot cover:
    - Hybrid satellite imagery and close-pin tapping in the orchard.
    - The custom `NSLocationWhenInUseUsageDescription` prompt text.
    - Precise versus Reduced Location handling.

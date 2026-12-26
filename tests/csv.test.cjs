@@ -26,6 +26,14 @@ function makePlant(overrides = {}) {
     notes: 'North row',
     created_at: '2026-12-24T00:00:00.000Z',
     updated_at: '2026-12-24T00:00:00.000Z',
+    activities: {
+      flowering: [],
+      spray: [],
+      fruit_thinning: [],
+      feed: [],
+      harvest: [],
+      prune: [],
+    },
     ...overrides,
   };
 }
@@ -35,12 +43,9 @@ function lines(csv) {
 }
 
 test('CSV starts with BOM, exact header order and CRLF, even when empty', () => {
-  const csv = buildPlantsCsv([]);
+  const csv = buildPlantsCsv([  ]);
   assert.equal(csv.charCodeAt(0), 0xfeff);
-  assert.equal(
-    csv,
-    `\uFEFF${CSV_COLUMNS.join(',')}\r\n`,
-  );
+  assert.equal(csv, `\uFEFF${CSV_COLUMNS.join(',')}\r\n`);
   assert.deepEqual(
     [...CSV_COLUMNS],
     [
@@ -58,8 +63,50 @@ test('CSV starts with BOM, exact header order and CRLF, even when empty', () => 
       'notes',
       'created_at',
       'updated_at',
+      'flowering_months',
+      'spray_months',
+      'fruit_thinning_months',
+      'feed_months',
+      'harvest_months',
+      'prune_months',
     ],
   );
+  assert.equal(CSV_COLUMNS.length, 20);
+});
+
+test('month columns are sorted semicolon numbers, never dates', () => {
+  const csv = buildPlantsCsv([
+    makePlant({
+      activities: {
+        flowering: [10, 11],
+        spray: [],
+        fruit_thinning: [11],
+        feed: [8, 9],
+        harvest: [9, 10, 11],
+        prune: [],
+      },
+    }),
+  ]);
+  const row = lines(csv)[1];
+  assert.ok(row.endsWith('10;11,,11,8;9,9;10;11,'));
+  assert.equal(row.includes('-'), true, 'the negative latitude keeps its minus');
+});
+
+test('an empty activity set writes empty month cells', () => {
+  const csv = buildPlantsCsv([
+    makePlant({
+      activities: {
+        flowering: [],
+        spray: [],
+        fruit_thinning: [],
+        feed: [],
+        harvest: [],
+        prune: [],
+      },
+    }),
+  ]);
+  const row = lines(csv)[1];
+  assert.ok(row.endsWith(',,,,,'));
 });
 
 test('null fields become empty cells and negative numbers stay numeric', () => {

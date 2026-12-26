@@ -38,6 +38,7 @@ import {
   type LocationOutcome,
 } from './src/features/locationService';
 import { exportPlantsCsv } from './src/features/csvExport';
+import { pickImportCsv } from './src/features/csvImport';
 import {
   createExploreFilter,
   filterPlants,
@@ -128,6 +129,7 @@ function OrchardScreen({
     createExploreFilter(),
   );
   const [isExporting, setIsExporting] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -468,6 +470,75 @@ function OrchardScreen({
     }
   }
 
+  async function runImport(records: PlantRecord[], count: number) {
+    try {
+      await repository.replaceAllPlants(records);
+      const reloaded = await repository.getAllPlants();
+      setPlants(reloaded);
+      setExploreFilter(createExploreFilter());
+      setUi({ kind: 'idle' });
+      setNotice(`Imported ${count} ${count === 1 ? 'plant' : 'plants'}.`);
+    } catch {
+      setNotice(
+        'The import did not finish. Your old plant records are still here.',
+      );
+    }
+  }
+
+  async function handleImportCsv() {
+    if (isImporting) {
+      return;
+    }
+    setIsImporting(true);
+    try {
+      const outcome = await pickImportCsv();
+      if (outcome.kind === 'invalid') {
+        Alert.alert(
+          "Can't import this file",
+          [outcome.message, ...outcome.hints].join('\n'),
+        );
+        return;
+      }
+      if (outcome.kind === 'cancelled') {
+        return;
+      }
+
+      const incoming = outcome.plants.length;
+      const current = plants.length;
+      const message =
+        incoming === 0
+          ? `This file has no plants. Importing it will permanently delete all ${current} ${
+              current === 1 ? 'plant' : 'plants'
+            } on this iPhone.`
+          : `Replace all current records with ${incoming} ${
+              incoming === 1 ? 'plant' : 'plants'
+            } (and ${outcome.activityCount} seasonal ${
+              outcome.activityCount === 1 ? 'activity' : 'activities'
+            }) from this CSV? This will permanently replace your current ${current} ${
+              current === 1 ? 'plant' : 'plants'
+            }.`;
+
+      Alert.alert('Replace all plant records?', message, [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Replace everything',
+          style: 'destructive',
+          onPress: () => {
+            void runImport(outcome.plants, incoming);
+          },
+        },
+      ]);
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : 'Could not read that file. Try again.',
+      );
+    } finally {
+      setIsImporting(false);
+    }
+  }
+
   function handleAdjustLocation(plantId: string) {
     const plant = plants.find((item) => item.id === plantId);
     cancelPendingGps();
@@ -651,7 +722,9 @@ function OrchardScreen({
         <SettingsModal
           plantCount={plants.length}
           isExporting={isExporting}
+          isImporting={isImporting}
           onExport={() => void handleExportCsv()}
+          onImport={() => void handleImportCsv()}
           onClose={handleCloseSettings}
         />
       ) : null}

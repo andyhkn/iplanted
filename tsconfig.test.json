@@ -17,6 +17,7 @@
     "src/utils/**/*.ts",
     "src/db/**/*.ts",
     "src/features/csvFormat.ts",
+    "src/features/csvImportFormat.ts",
     "src/data/**/*.json"
   ]
 }

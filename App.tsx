@@ -629,25 +629,46 @@ function OrchardScreen({
         onMarkerPress={handleMarkerPress}
       />
 
-      {notice !== null ? (
-        <View
-          style={[styles.notice, { top: insets.top + 10 }]}
-          pointerEvents="none"
-        >
-          <Text style={styles.noticeText}>{notice}</Text>
-        </View>
-      ) : null}
+      <View
+        style={[styles.topStack, { paddingTop: insets.top + 8 }]}
+        pointerEvents="box-none"
+      >
+        {ui.kind === 'placing' ? (
+          <View style={styles.placingHeader}>
+            <View style={styles.placingHeaderRow}>
+              <Text style={styles.placingTitle}>Add a plant</Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={handleCancelPlacing}
+                style={({ pressed }) => [
+                  styles.placingCancel,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.placingCancelText}>Cancel</Text>
+              </Pressable>
+            </View>
+            <Text style={styles.placingInstruction}>Tap anywhere on the map</Text>
+            <Text style={styles.placingSubtext}>
+              Choose where your plant is growing
+            </Text>
+          </View>
+        ) : null}
 
-      {plants.length === 0 && ui.kind === 'idle' && notice === null ? (
-        <View
-          style={[styles.notice, { top: insets.top + 10 }]}
-          pointerEvents="none"
-        >
-          <Text style={styles.noticeText}>
-            No plants yet - tap Add to place your first plant
-          </Text>
-        </View>
-      ) : null}
+        {notice !== null ? (
+          <View style={styles.notice} pointerEvents="none">
+            <Text style={styles.noticeText}>{notice}</Text>
+          </View>
+        ) : null}
+
+        {plants.length === 0 && ui.kind === 'idle' && notice === null ? (
+          <View style={styles.notice} pointerEvents="none">
+            <Text style={styles.noticeText}>
+              No plants yet - tap Add to place your first plant
+            </Text>
+          </View>
+        ) : null}
+      </View>
 
       <PlacementControls
         mode={mapMode}
@@ -821,10 +842,57 @@ const styles = StyleSheet.create({
     color: '#333',
     textAlign: 'center',
   },
-  notice: {
+  topStack: {
     position: 'absolute',
-    left: 16,
-    right: 16,
+    top: 0,
+    left: 0,
+    right: 0,
+  },
+  placingHeader: {
+    marginHorizontal: 12,
+    marginBottom: 8,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 14,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    borderRadius: 16,
+  },
+  placingHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  placingTitle: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#4a5a4a',
+  },
+  placingCancel: {
+    minHeight: 44,
+    minWidth: 64,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  placingCancelText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1b5e20',
+  },
+  placingInstruction: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#1b2b1c',
+    marginTop: 4,
+  },
+  placingSubtext: {
+    fontSize: 14,
+    color: '#555',
+    marginTop: 3,
+  },
+  notice: {
+    marginHorizontal: 16,
+    marginBottom: 8,
     backgroundColor: 'rgba(0, 0, 0, 0.78)',
     borderRadius: 10,
     paddingHorizontal: 14,

@@ -58,94 +58,87 @@ export default function PlacementControls(props: PlacementControlsProps) {
   return (
     <View style={[styles.panel, { paddingBottom: insets.bottom + 12 }]}>
       {banner}
-      {mode !== 'idle' ? (
+      {mode === 'adjusting' ? (
         <>
           <Text style={styles.hint}>
             Zoom in to place near an existing plant
           </Text>
           <Text style={styles.instruction}>
-            {mode === 'placing'
-              ? 'Tap the map to place plant'
-              : 'Tap the map to move this plant'}
+            Tap the map to move this plant
           </Text>
           {candidateText() !== null ? (
             <Text style={styles.candidate}>{candidateText()}</Text>
           ) : null}
-
-          {mode === 'placing' ? (
-            <>
-              <View style={styles.row}>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={isLocating}
-                  onPress={onUseMyLocation}
-                  style={({ pressed }) => [
-                    styles.button,
-                    styles.secondary,
-                    (pressed || isLocating) && styles.pressed,
-                  ]}
-                >
-                  {isLocating ? (
-                    <ActivityIndicator color="#1b5e20" />
-                  ) : (
-                    <Text style={styles.secondaryText}>Use My Location</Text>
-                  )}
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={onCancel}
-                  style={({ pressed }) => [
-                    styles.button,
-                    styles.cancel,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.cancelText}>Cancel</Text>
-                </Pressable>
-              </View>
-
-              <Pressable
-                accessibilityRole="button"
-                disabled={!hasCandidate}
-                onPress={onContinue}
-                style={({ pressed }) => [
-                  styles.wideButton,
-                  styles.primary,
-                  (!hasCandidate || pressed) && styles.pressed,
-                  !hasCandidate && styles.disabled,
-                ]}
-              >
-                <Text style={styles.primaryText}>Continue</Text>
-              </Pressable>
-            </>
-          ) : (
-            <View style={styles.row}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={onCancel}
-                style={({ pressed }) => [
-                  styles.button,
-                  styles.cancel,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.cancelText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                disabled={!hasCandidate}
-                onPress={onSaveLocation}
-                style={({ pressed }) => [
-                  styles.button,
-                  styles.primary,
-                  (!hasCandidate || pressed) && styles.pressed,
-                  !hasCandidate && styles.disabled,
-                ]}
-              >
-                <Text style={styles.primaryText}>Save Location</Text>
-              </Pressable>
-            </View>
-          )}
+          <View style={styles.row}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onCancel}
+              style={({ pressed }) => [
+                styles.button,
+                styles.cancel,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.cancelText}>Cancel</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              disabled={!hasCandidate}
+              onPress={onSaveLocation}
+              style={({ pressed }) => [
+                styles.button,
+                styles.primary,
+                (!hasCandidate || pressed) && styles.pressed,
+                !hasCandidate && styles.disabled,
+              ]}
+            >
+              <Text style={styles.primaryText}>Save Location</Text>
+            </Pressable>
+          </View>
+        </>
+      ) : mode === 'placing' ? (
+        <>
+          {candidateText() !== null ? (
+            <Text style={styles.candidate}>{candidateText()}</Text>
+          ) : null}
+          <Text style={styles.secondaryInstruction}>
+            Or use your current position
+          </Text>
+          {!hasCandidate ? (
+            <Text style={styles.tip}>
+              Zoom in to place near an existing plant
+            </Text>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            disabled={isLocating}
+            onPress={onUseMyLocation}
+            style={({ pressed }) => [
+              styles.wideButton,
+              styles.secondary,
+              styles.useLocationButton,
+              (pressed || isLocating) && styles.pressed,
+            ]}
+          >
+            {isLocating ? (
+              <ActivityIndicator color="#1b5e20" />
+            ) : (
+              <Text style={styles.secondaryText}>Use my location</Text>
+            )}
+          </Pressable>
+          {hasCandidate ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onContinue}
+              style={({ pressed }) => [
+                styles.wideButton,
+                styles.primary,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.primaryText}>Continue</Text>
+            </Pressable>
+          ) : null}
         </>
       ) : (
         <>
@@ -270,6 +263,21 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  useLocationButton: {
+    backgroundColor: '#f4f9f5',
+  },
+  secondaryInstruction: {
+    fontSize: 14,
+    color: '#4a4a4a',
+    textAlign: 'center',
+    marginBottom: 2,
+  },
+  tip: {
+    fontSize: 12,
+    color: '#6d6d6d',
+    textAlign: 'center',
+    marginTop: 8,
   },
   primary: {
     backgroundColor: '#1b5e20',

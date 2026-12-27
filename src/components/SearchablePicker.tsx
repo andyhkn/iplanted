@@ -36,8 +36,6 @@ export interface SearchablePickerProps {
   customRowLabel?: string;
   /** Placeholder inside the free-text view. */
   customPlaceholder?: string;
-  /** Hint under the free-text input. */
-  customHint?: string;
   /** Confirmation button inside the free-text view. */
   customConfirmLabel?: string;
   /** Allow the free-text view to save an empty value. Default false. */
@@ -58,7 +56,6 @@ export default function SearchablePicker(props: SearchablePickerProps) {
     customValue = '',
     customRowLabel = 'Other',
     customPlaceholder = 'Type your own name',
-    customHint = 'This name is saved as you type it and will appear in Explore.',
     customConfirmLabel = 'Use this name',
     allowEmptyCustom = false,
   } = props;
@@ -108,6 +105,8 @@ export default function SearchablePicker(props: SearchablePickerProps) {
 
         <ScrollView
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          automaticallyAdjustKeyboardInsets
           contentContainerStyle={[
             styles.gutter,
             { paddingBottom: insets.bottom + spacing[24] },
@@ -136,10 +135,6 @@ export default function SearchablePicker(props: SearchablePickerProps) {
               },
             ]}
           />
-          <Text style={[styles.hint, { color: colors.textMuted }]}>
-            {customHint}
-          </Text>
-
           <Button
             label={customConfirmLabel}
             size="lg"
@@ -318,10 +313,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[12],
     paddingVertical: spacing[12],
     ...typography.body,
-  },
-  hint: {
-    ...typography.footnote,
-    marginTop: spacing[8],
   },
   list: {
     paddingHorizontal: spacing[16],

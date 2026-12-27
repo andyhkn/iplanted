@@ -9,7 +9,7 @@ import {
   isSpeciesConsistentWithCategory,
   isValidCategory,
 } from '../domain/taxonomy';
-import { isValidLocalDate } from '../utils/dates';
+import { isValidLocalDate, todayLocalDate } from '../utils/dates';
 import { CSV_COLUMNS, MONTH_COLUMNS, PLANT_COLUMNS } from './csvFormat';
 
 export const MAX_IMPORT_CHARS = 5 * 1024 * 1024;
@@ -41,6 +41,7 @@ const MESSAGES = {
   category: 'Some plants have an unrecognised category.',
   species: "Some species don't match their selected category.",
   plantedDate: 'Some planted dates are not real calendar dates.',
+  plantedDateFuture: 'Some planted dates are in the future.',
   position: 'Some map positions are outside the allowed range.',
   source: "Some plants don't say whether the position came from GPS or a tap.",
   accuracy: 'Some GPS accuracy values are not valid.',
@@ -214,7 +215,10 @@ function columnIndex(column: string): number {
  * Read and fully validate an iPlanted CSV v3 file. Nothing is written to the
  * database here. Every row must pass before any plant is returned.
  */
-export function parseCsvImport(text: string): CsvImportResult {
+export function parseCsvImport(
+  text: string,
+  now: Date = new Date(),
+): CsvImportResult {
   if (typeof text !== 'string' || text.trim().length === 0) {
     return fail(MESSAGES.unreadable);
   }
@@ -336,13 +340,21 @@ export function parseCsvImport(text: string): CsvImportResult {
     }
 
     const plantedRaw = cells[indexOf.plantedDate].trim();
+    const today = todayLocalDate(now);
     let plantedDate: string | null = null;
     if (plantedRaw !== '') {
-      if (isValidLocalDate(plantedRaw)) {
-        plantedDate = plantedRaw;
-      } else {
+      if (!isValidLocalDate(plantedRaw)) {
         addMessage(collector, MESSAGES.plantedDate);
         addRowHint(collector, rowNumber, `"${plantedRaw}" is not a real date.`);
+      } else if (plantedRaw > today) {
+        addMessage(collector, MESSAGES.plantedDateFuture);
+        addRowHint(
+          collector,
+          rowNumber,
+          `"${plantedRaw}" is later than today.`,
+        );
+      } else {
+        plantedDate = plantedRaw;
       }
     }
 

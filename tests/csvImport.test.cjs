@@ -287,6 +287,34 @@ test('dates, identification fields and timestamps are validated', () => {
     ).message,
     'Some plants have no category, common name or variety.',
   );
+
+  const now = new Date(2026, 11, 27, 9, 30);
+  assert.equal(
+    parseCsvImport(
+      csvWith([makeRow({ planted_date: '2026-12-28' })]),
+      now,
+    ).message,
+    'Some planted dates are in the future.',
+  );
+  assert.equal(
+    parseCsvImport(
+      csvWith([makeRow({ planted_date: '2027-06-01' })]),
+      now,
+    ).message,
+    'Some planted dates are in the future.',
+  );
+  const todayImport = parseCsvImport(
+    csvWith([makeRow({ planted_date: '2026-12-27' })]),
+    now,
+  );
+  assert.equal(todayImport.ok, true);
+  assert.equal(todayImport.plants[0].planted_date, '2026-12-27');
+  const pastImport = parseCsvImport(
+    csvWith([makeRow({ planted_date: '2025-04-02' })]),
+    now,
+  );
+  assert.equal(pastImport.ok, true);
+  assert.equal(pastImport.plants[0].planted_date, '2025-04-02');
   assert.equal(
     parseCsvImport(csvWith([makeRow({ created_at: '' })])).message,
     'Some saved dates are missing or not valid times.',

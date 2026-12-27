@@ -11,7 +11,7 @@ import {
   isPollinationType,
   type PollinationType,
 } from './pollination';
-import { isValidLocalDate } from '../utils/dates';
+import { isValidLocalDate, todayLocalDate } from '../utils/dates';
 import {
   findCategoryForSpecies,
   isSpeciesConsistentWithCategory,
@@ -108,7 +108,10 @@ function validateLocationSource(value: LocationSource): LocationSource {
   return value;
 }
 
-function validatePlantedDate(value: string | null | undefined): string | null {
+function validatePlantedDate(
+  value: string | null | undefined,
+  now: Date = new Date(),
+): string | null {
   const normalized = normalizeText(value);
   if (normalized === null) {
     return null;
@@ -117,6 +120,13 @@ function validatePlantedDate(value: string | null | undefined): string | null {
     throw new ValidationError(
       'planted_date',
       'Enter a real calendar date in the form YYYY-MM-DD.',
+    );
+  }
+  // A plant cannot be planted in the future. Compare local YYYY-MM-DD text.
+  if (normalized > todayLocalDate(now)) {
+    throw new ValidationError(
+      'planted_date',
+      'Choose today or a date in the past.',
     );
   }
   return normalized;
@@ -160,7 +170,14 @@ export function validatePlantIdFields(
   }
 }
 
-export function validatePlantInput(input: PlantInput): NormalizedPlantInput {
+/**
+ * Validate and normalise one plant. `now` is only for tests; it defaults to
+ * the current local date, which is the latest allowed planted date.
+ */
+export function validatePlantInput(
+  input: PlantInput,
+  now: Date = new Date(),
+): NormalizedPlantInput {
   const category = normalizeText(input.category);
   const speciesCommon = normalizeText(input.species_common);
   const variety = normalizeText(input.variety);
@@ -207,7 +224,7 @@ export function validatePlantInput(input: PlantInput): NormalizedPlantInput {
     category,
     species_common: speciesCommon,
     variety,
-    planted_date: validatePlantedDate(input.planted_date),
+    planted_date: validatePlantedDate(input.planted_date, now),
     latitude,
     longitude,
     accuracy_m: accuracy,

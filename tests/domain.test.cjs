@@ -172,6 +172,42 @@ test('validates planted dates strictly', () => {
   assert.equal(value.planted_date, '2026-12-24');
 });
 
+test('rejects a planted date in the future and allows today', () => {
+  const now = new Date(2026, 11, 27, 9, 30);
+
+  const today = validatePlantInput(
+    { ...base, species_common: 'Apple', planted_date: '2026-12-27' },
+    now,
+  );
+  assert.equal(today.planted_date, '2026-12-27');
+
+  const past = validatePlantInput(
+    { ...base, species_common: 'Apple', planted_date: '2024-03-05' },
+    now,
+  );
+  assert.equal(past.planted_date, '2024-03-05');
+
+  assert.throws(
+    () =>
+      validatePlantInput(
+        { ...base, species_common: 'Apple', planted_date: '2026-12-28' },
+        now,
+      ),
+    (error) =>
+      error instanceof ValidationError &&
+      error.field === 'planted_date' &&
+      error.message === 'Choose today or a date in the past.',
+  );
+  assert.throws(
+    () =>
+      validatePlantInput(
+        { ...base, species_common: 'Apple', planted_date: '2027-01-01' },
+        now,
+      ),
+    (error) => error instanceof ValidationError && error.field === 'planted_date',
+  );
+});
+
 test('normalises location-only input', () => {
   const value = validateLocationInput({
     latitude: -39.6,

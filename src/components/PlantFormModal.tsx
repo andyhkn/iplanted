@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import {
   Alert,
   Keyboard,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
@@ -33,7 +32,6 @@ import {
 import { useTheme } from '../theme/ThemeProvider';
 import { useTextScale } from '../theme/useTextScale';
 import {
-  MIN_TOUCH_TARGET,
   spacing,
   tabularNums,
   typography,
@@ -171,9 +169,13 @@ export default function PlantFormModal(props: PlantFormModalProps) {
     !activitiesEqual(activities, initial.activities);
 
   const hasPosition = candidate !== null || plant !== null;
+  const today = new Date();
+  const todayDate = todayLocalDate(today);
+  const dateIsInFuture = plantedDate !== null && plantedDate > todayDate;
   const canSave =
     hasPosition &&
     !saving &&
+    !dateIsInFuture &&
     hasIdentificationField(category, speciesCommon, variety);
 
   const selectedDate =
@@ -201,6 +203,10 @@ export default function PlantFormModal(props: PlantFormModalProps) {
 
   async function save() {
     if (!canSave) {
+      return;
+    }
+    if (dateIsInFuture) {
+      setError('Choose today or a date in the past.');
       return;
     }
     fireSaveHaptic();
@@ -232,7 +238,11 @@ export default function PlantFormModal(props: PlantFormModalProps) {
 
   function handleDateChange(_event: DateTimePickerEvent, date?: Date) {
     if (date) {
-      setPlantedDate(formatLocalDate(date));
+      // A plant cannot be planted in the future. The picker caps at today,
+      // but clamp here as well so no other path can set a later date.
+      setPlantedDate(
+        formatLocalDate(date.getTime() > today.getTime() ? today : date),
+      );
     }
   }
 
@@ -292,6 +302,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
             value={selectedDate}
             mode="date"
             display="inline"
+            maximumDate={today}
             accentColor={colors.primary}
             themeVariant={theme.colorScheme}
             onChange={handleDateChange}
@@ -331,7 +342,9 @@ export default function PlantFormModal(props: PlantFormModalProps) {
     last?: boolean;
   }) {
     return (
-      <ListRow last={options.last}>
+      // The same 48pt row as the SelectField rows above, so every single-line
+      // field in the form has one height.
+      <ListRow last={options.last} style={styles.selectRow}>
         <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
           {options.label}
         </Text>
@@ -355,7 +368,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
 
   return (
     <ModalScreen onRequestClose={requestClose} topSpacing={spacing[8]}>
-      <KeyboardAvoidingView behavior="padding" style={styles.flex}>
+      <>
         {picker === 'category' ? (
           <View style={styles.flex}>
             <SearchablePicker
@@ -453,7 +466,13 @@ export default function PlantFormModal(props: PlantFormModalProps) {
             <ScrollView
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="interactive"
-              contentContainerStyle={styles.form}
+              // The keyboard shrinks the scroll view, so the focused field and
+              // the text under it stay visible while the form still scrolls.
+              automaticallyAdjustKeyboardInsets
+              contentContainerStyle={[
+                styles.form,
+                { paddingBottom: insets.bottom + spacing[32] },
+              ]}
             >
               {error !== null ? (
                 <Text style={[styles.error, { color: colors.destructive }]}>
@@ -489,7 +508,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                     style={styles.flex}
                   />
                 </ListRow>
-                <ListRow last>
+                <ListRow last style={styles.selectRow}>
                   <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
                     Variety
                   </Text>
@@ -637,7 +656,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
             </ScrollView>
           </>
         )}
-      </KeyboardAvoidingView>
+      </>
     </ModalScreen>
   );
 }
@@ -648,7 +667,6 @@ const styles = StyleSheet.create({
   },
   form: {
     paddingHorizontal: spacing[16],
-    paddingBottom: spacing[32],
   },
   sectionTitle: {
     marginTop: spacing[24],
@@ -669,7 +687,7 @@ const styles = StyleSheet.create({
   },
   inlineInput: {
     flex: 1,
-    minHeight: MIN_TOUCH_TARGET,
+    minHeight: 48,
     paddingVertical: 0,
     ...typography.body,
   },

@@ -156,6 +156,16 @@ export const darkColors: ThemeColors = {
   pinCandidate: 'red',
 };
 
+/** Fixed botanical hues for the teardrop map pin sprites (assets/pins/). */
+export const mapPinColors = {
+  fruit: '#B24B24',
+  nut: '#6E4B2A',
+  berries: '#7A2E5C',
+  other: '#1E5631',
+  adjusting: '#1D5FCC',
+  candidate: '#C9352B',
+} as const;
+
 export const overlayColors: OverlayColors = {
   surface: 'rgba(17, 21, 17, 0.88)',
   pill: 'rgba(17, 21, 17, 0.82)',

@@ -13,7 +13,13 @@ import {
   type PlantRecord,
 } from '../domain/plant';
 import { useReduceMotion } from '../hooks/useReduceMotion';
-import { useTheme } from '../theme/ThemeProvider';
+import {
+  ADJUSTING_PIN_IMAGE,
+  CANDIDATE_PIN_IMAGE,
+  PIN_ANCHOR,
+  PIN_CENTER_OFFSET,
+  getCategoryPinImage,
+} from './categoryPins';
 
 export type { Coordinates };
 
@@ -54,7 +60,6 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
 
     const mapRef = useRef<MapView | null>(null);
     const reduceMotion = useReduceMotion();
-    const { colors } = useTheme();
 
     // Build the first camera once. A changing key or region would remount the map.
     const [initialRegion] = useState<Region>(() => ({
@@ -102,6 +107,10 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
           showsMyLocationButton={false}
           showsUserLocation={isMyLocationEnabled}
           showsPointsOfInterests={false}
+          // Apple Maps shows a compass at the top right as soon as the map
+          // turns. Keep the map north-up so it never appears.
+          showsCompass={false}
+          rotateEnabled={false}
           accessibilityLabel="Orchard map"
           onPress={handleMapPress}
         >
@@ -117,9 +126,13 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
                   longitude: plant.longitude,
                 }}
                 title={getDetailTitle(plant)}
-                pinColor={
-                  isAdjusting ? colors.pinAdjusting : colors.pinDefault
+                image={
+                  isAdjusting
+                    ? ADJUSTING_PIN_IMAGE
+                    : getCategoryPinImage(plant.category)
                 }
+                centerOffset={PIN_CENTER_OFFSET}
+                anchor={PIN_ANCHOR}
                 stopPropagation
                 onPress={(event: MarkerPressEvent) => {
                   event.stopPropagation?.();
@@ -135,7 +148,9 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
               identifier="candidate"
               coordinate={candidate}
               title="New plant position"
-              pinColor={colors.pinCandidate}
+              image={CANDIDATE_PIN_IMAGE}
+              centerOffset={PIN_CENTER_OFFSET}
+              anchor={PIN_ANCHOR}
               stopPropagation
             />
           ) : null}

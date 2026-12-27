@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Image,
   ScrollView,
   StyleSheet,
   Switch,
@@ -17,6 +18,7 @@ import {
 } from '../theme/ThemeProvider';
 import {
   MIN_TOUCH_TARGET,
+  mapPinColors,
   radii,
   spacing,
   tabularNums,
@@ -24,6 +26,7 @@ import {
   type ThemeColors,
 } from '../theme/tokens';
 import { ACTIVITY_SYMBOLS } from './activitySymbols';
+import { ALL_PIN_IMAGES, PIN_SIZE } from './categoryPins';
 import Button from './ui/Button';
 import Card from './ui/Card';
 import ListRow from './ui/ListRow';
@@ -155,6 +158,29 @@ function PreviewBody() {
           </View>
         </View>
       </View>
+
+      <SectionHeader title="Map pins" style={styles.sectionTitle} />
+      <Card>
+        <View style={styles.pinGrid}>
+          {ALL_PIN_IMAGES.map(({ key, label, image }) => (
+            <View key={key} style={styles.pinItem}>
+              <Image
+                source={image}
+                style={styles.pinImage}
+                accessibilityLabel={label}
+              />
+              <Text style={[styles.pinLabel, { color: colors.textSecondary }]}>
+                {label}
+              </Text>
+              <Text
+                style={[styles.pinHex, { color: colors.textMuted }, tabularNums]}
+              >
+                {mapPinColors[key as keyof typeof mapPinColors]}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </Card>
 
       <SectionHeader title="Typography" style={styles.sectionTitle} />
       <Card>
@@ -534,6 +560,29 @@ const styles = StyleSheet.create({
   wellLabel: {
     ...typography.caption,
     textAlign: 'center',
+  },
+  pinGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    padding: spacing[12],
+    gap: spacing[12],
+  },
+  pinItem: {
+    width: '30%',
+    alignItems: 'center',
+    gap: spacing[4],
+  },
+  pinImage: {
+    width: PIN_SIZE.width,
+    height: PIN_SIZE.height,
+  },
+  pinLabel: {
+    ...typography.caption,
+    textAlign: 'center',
+  },
+  pinHex: {
+    ...typography.caption,
+    fontWeight: '400',
   },
   selectRow: {
     flex: 1,

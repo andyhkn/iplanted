@@ -1,5 +1,7 @@
 import {
   ActivityIndicator,
+  Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -7,9 +9,19 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import * as Haptics from 'expo-haptics';
 
+import type { AppearancePreference } from '../features/appearancePreference';
 import { useTheme } from '../theme/ThemeProvider';
-import { radii, spacing, tabularNums, typography } from '../theme/tokens';
+import { useTextScale } from '../theme/useTextScale';
+import {
+  PRESSED_OPACITY,
+  getInnerRadius,
+  radii,
+  spacing,
+  tabularNums,
+  typography,
+} from '../theme/tokens';
 import Card from './ui/Card';
 import ListRow from './ui/ListRow';
 import ModalHeader from './ui/ModalHeader';
@@ -25,6 +37,24 @@ export interface SettingsModalProps {
   onClose: () => void;
   /** Development only: open the design token preview. */
   onOpenDesignPreview?: () => void;
+}
+
+const APPEARANCE_OPTIONS: { key: AppearancePreference; label: string }[] = [
+  { key: 'system', label: 'System' },
+  { key: 'light', label: 'Light' },
+  { key: 'dark', label: 'Dark' },
+];
+
+/** A light tap on iOS only. Haptics must never break a press. */
+function tapHaptic() {
+  if (Platform.OS !== 'ios') {
+    return;
+  }
+  try {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  } catch {
+    // No taptic engine, no problem.
+  }
 }
 
 function IconWell({ name }: { name: SymbolViewProps['name'] }) {
@@ -53,8 +83,14 @@ export default function SettingsModal(props: SettingsModalProps) {
     onOpenDesignPreview,
   } = props;
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const { colors, overlay, preference, setPreference } = useTheme();
+  const { isAccessibilityText } = useTextScale();
   const busy = isExporting || isImporting;
+
+  function chooseAppearance(next: AppearancePreference) {
+    tapHaptic();
+    setPreference(next);
+  }
 
   return (
     <ModalScreen onRequestClose={onClose} topSpacing={spacing[8]}>
@@ -144,6 +180,61 @@ export default function SettingsModal(props: SettingsModalProps) {
           </ListRow>
         </Card>
 
+        <SectionHeader title="Appearance" style={styles.sectionTitle} />
+        <Card>
+          <View style={styles.cardPad}>
+            <View
+              style={[
+                styles.track,
+                { backgroundColor: colors.surfaceTrack },
+                isAccessibilityText && styles.trackStacked,
+              ]}
+            >
+              {APPEARANCE_OPTIONS.map((option) => {
+                const active = preference === option.key;
+                return (
+                  <Pressable
+                    key={option.key}
+                    accessibilityRole="button"
+                    accessibilityLabel={option.label}
+                    accessibilityState={{ selected: active }}
+                    onPress={() => chooseAppearance(option.key)}
+                    style={({ pressed }) => [
+                      styles.segment,
+                      active && [
+                        styles.segmentActive,
+                        {
+                          backgroundColor: colors.segActive,
+                          shadowColor: overlay.shadow,
+                        },
+                      ],
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text
+                      numberOfLines={isAccessibilityText ? undefined : 1}
+                      style={[
+                        styles.segmentText,
+                        {
+                          color: active
+                            ? colors.textHeading
+                            : colors.textSecondary,
+                        },
+                      ]}
+                    >
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </Card>
+        <Text style={[styles.footnote, { color: colors.textMuted }]}>
+          Map placement controls stay dark over satellite imagery in both
+          modes.
+        </Text>
+
         <SectionHeader title="On-device storage" style={styles.sectionTitle} />
         <Card>
           <View style={styles.infoBody}>
@@ -220,6 +311,43 @@ const styles = StyleSheet.create({
   rowHint: {
     marginTop: spacing[4],
     ...typography.footnote,
+  },
+  cardPad: {
+    padding: spacing[12],
+  },
+  track: {
+    flexDirection: 'row',
+    borderRadius: radii.control,
+    padding: spacing[4],
+    gap: spacing[4],
+  },
+  trackStacked: {
+    flexDirection: 'column',
+  },
+  segment: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: getInnerRadius(radii.control, spacing[4]),
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing[8],
+  },
+  segmentActive: {
+    shadowOpacity: 0.12,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  segmentText: {
+    ...typography.subheadStrong,
+  },
+  pressed: {
+    opacity: PRESSED_OPACITY,
+  },
+  footnote: {
+    ...typography.footnote,
+    marginTop: spacing[8],
+    marginLeft: spacing[4],
   },
   infoBody: {
     paddingHorizontal: spacing[16],

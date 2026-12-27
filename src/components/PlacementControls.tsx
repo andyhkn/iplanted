@@ -111,7 +111,7 @@ export default function PlacementControls(props: PlacementControlsProps) {
           styles.dockAction,
           {
             backgroundColor: colors.surfaceElevated,
-            borderRadius: getInnerRadius(radii.dock, 10),
+            borderRadius: getInnerRadius(radii.dock, spacing[12]),
           },
           isAccessibilityText && styles.dockActionStacked,
           pressed && styles.pressed,
@@ -358,7 +358,6 @@ const styles = StyleSheet.create({
     minWidth: MIN_TOUCH_TARGET,
     alignItems: 'flex-end',
     justifyContent: 'center',
-    paddingHorizontal: spacing[8],
   },
   stackedLink: {
     alignSelf: 'flex-start',

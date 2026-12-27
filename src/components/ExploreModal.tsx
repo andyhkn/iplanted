@@ -36,6 +36,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { useTextScale } from '../theme/useTextScale';
 import {
   PRESSED_OPACITY,
+  getInnerRadius,
   radii,
   spacing,
   tabularNums,
@@ -572,7 +573,7 @@ const styles = StyleSheet.create({
   segment: {
     flex: 1,
     minHeight: 44,
-    borderRadius: radii.control - 2,
+    borderRadius: getInnerRadius(radii.control, spacing[4]),
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing[8],

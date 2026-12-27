@@ -60,6 +60,21 @@ import ModalScreen from './ui/ModalScreen';
 import SectionHeader from './ui/SectionHeader';
 import SelectField from './ui/SelectField';
 
+/** "Other" stays in the data model but is no longer offered in the form. */
+const POLLINATION_OPTIONS: readonly PollinationType[] = POLLINATION_TYPES.filter(
+  (option) => option !== 'Other',
+);
+
+/** A legacy "Other" value falls back to the default type. */
+function normalizePollinationType(
+  value: PollinationType | null | undefined,
+): PollinationType {
+  if (value === null || value === undefined || value === 'Other') {
+    return DEFAULT_POLLINATION_TYPE;
+  }
+  return value;
+}
+
 export interface PlantFormValues {
   category: string | null;
   species_common: string | null;
@@ -112,10 +127,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
   );
   const [rootstock, setRootstock] = useState(plant?.rootstock ?? '');
   const [pollinationType, setPollinationType] = useState<PollinationType>(
-    plant?.pollination_type ?? DEFAULT_POLLINATION_TYPE,
-  );
-  const [pollinationTypeOther, setPollinationTypeOther] = useState(
-    plant?.pollination_type_other ?? '',
+    normalizePollinationType(plant?.pollination_type),
   );
   const [pollinationGroup, setPollinationGroup] = useState(
     plant?.pollination_group ?? '',
@@ -129,7 +141,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
   >(null);
 
   const [picker, setPicker] = useState<
-    'category' | 'species' | 'pollination' | 'pollinationOther' | null
+    'category' | 'species' | 'pollination' | null
   >(null);
   const [dateOpen, setDateOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -141,8 +153,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
     variety: plant?.variety ?? '',
     planted_date: plant?.planted_date ?? null,
     rootstock: plant?.rootstock ?? '',
-    pollination_type: plant?.pollination_type ?? DEFAULT_POLLINATION_TYPE,
-    pollination_type_other: plant?.pollination_type_other ?? '',
+    pollination_type: normalizePollinationType(plant?.pollination_type),
     pollination_group: plant?.pollination_group ?? '',
     notes: plant?.notes ?? '',
     activities: normalizeActivities(plant?.activities),
@@ -155,7 +166,6 @@ export default function PlantFormModal(props: PlantFormModalProps) {
     plantedDate !== initial.planted_date ||
     rootstock !== initial.rootstock ||
     pollinationType !== initial.pollination_type ||
-    pollinationTypeOther.trim() !== initial.pollination_type_other.trim() ||
     pollinationGroup.trim() !== initial.pollination_group.trim() ||
     notes !== initial.notes ||
     !activitiesEqual(activities, initial.activities);
@@ -204,8 +214,8 @@ export default function PlantFormModal(props: PlantFormModalProps) {
         planted_date: plantedDate,
         rootstock,
         pollination_type: pollinationType,
-        pollination_type_other:
-          pollinationType === 'Other' ? pollinationTypeOther : '',
+        // "Other" is no longer chosen in the form, so the text stays empty.
+        pollination_type_other: '',
         pollination_group: pollinationGroup,
         notes,
         activities,
@@ -234,10 +244,13 @@ export default function PlantFormModal(props: PlantFormModalProps) {
   const datePanelButtons = (
     <View style={[styles.row, isAccessibilityText && styles.rowStacked]}>
       <Button
-        label="Set Today"
+        label="Set today"
         variant="secondary"
         size="sm"
-        onPress={() => setPlantedDate(todayLocalDate())}
+        onPress={() => {
+          setPlantedDate(todayLocalDate());
+          setDateOpen(false);
+        }}
         style={styles.smallButton}
       />
       <Button
@@ -373,53 +386,23 @@ export default function PlantFormModal(props: PlantFormModalProps) {
               onClose={() => setPicker(null)}
             />
           </View>
-        ) : picker === 'pollinationOther' ? (
-          <View style={styles.flex}>
-            <SearchablePicker
-              title="Pollination type"
-              value="Other"
-              options={[]}
-              showSearch={false}
-              allowCustom={false}
-              showClear={false}
-              startInCustom
-              allowEmptyCustom
-              customValue={pollinationTypeOther}
-              customPlaceholder="For example: Needs a pear nearby"
-              customHint="This description is saved with the Other pollination type. You can leave it blank."
-              customConfirmLabel="Save description"
-              onSelect={(value) => {
-                setPollinationType('Other');
-                setPollinationTypeOther(value ?? '');
-                setPicker(null);
-              }}
-              onClose={() => setPicker(null)}
-            />
-          </View>
         ) : picker === 'pollination' ? (
           <View style={styles.flex}>
             <SearchablePicker
               title="Pollination type"
               value={pollinationType}
-              options={POLLINATION_TYPES}
+              options={POLLINATION_OPTIONS}
               showSearch={false}
               allowCustom={false}
               showClear={pollinationType !== DEFAULT_POLLINATION_TYPE}
               onSelect={(value) => {
                 if (value === null) {
                   setPollinationType(DEFAULT_POLLINATION_TYPE);
-                  setPollinationTypeOther('');
                   setPicker(null);
                   return;
                 }
-                if (value === 'Other') {
-                  setPollinationType('Other');
-                  setPicker('pollinationOther');
-                  return;
-                }
-                if (POLLINATION_TYPES.includes(value as PollinationType)) {
+                if (POLLINATION_OPTIONS.includes(value as PollinationType)) {
                   setPollinationType(value as PollinationType);
-                  setPollinationTypeOther('');
                 }
                 setPicker(null);
               }}
@@ -469,6 +452,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
 
             <ScrollView
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="interactive"
               contentContainerStyle={styles.form}
             >
               {error !== null ? (
@@ -483,7 +467,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                   <SelectField
                     label="Category"
                     value={category}
-                    placeholder="Choose a category"
+                    placeholder="Choose"
                     accessibilityLabel="Category"
                     onPress={() => {
                       Keyboard.dismiss();
@@ -496,7 +480,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                   <SelectField
                     label="Common name"
                     value={speciesCommon}
-                    placeholder="Choose a common name"
+                    placeholder="Choose"
                     accessibilityLabel="Common name"
                     onPress={() => {
                       Keyboard.dismiss();
@@ -515,7 +499,7 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                       setVariety(text);
                       setError(null);
                     }}
-                    placeholder="For example: Braeburn"
+                    placeholder="For example: Red Delicious"
                     placeholderTextColor={colors.textMuted}
                     accessibilityLabel="Variety"
                     autoCapitalize="words"
@@ -615,17 +599,6 @@ export default function PlantFormModal(props: PlantFormModalProps) {
                     style={styles.flex}
                   />
                 </ListRow>
-
-                {pollinationType === 'Other'
-                  ? renderInlineInput({
-                      label: 'Other description',
-                      value: pollinationTypeOther,
-                      onChangeText: setPollinationTypeOther,
-                      placeholder: 'For example: Needs a pear nearby',
-                      accessibilityLabel: 'Other pollination description',
-                      autoCapitalize: 'sentences',
-                    })
-                  : null}
 
                 {renderInlineInput({
                   label: 'Pollination group',

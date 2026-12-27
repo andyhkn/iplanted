@@ -1044,7 +1044,7 @@ function createStyles(theme: Theme) {
       alignItems: 'center',
       justifyContent: 'center',
       // Intentional: a soft green halo behind the pin, fixed in both modes.
-      backgroundColor: 'rgba(107, 203, 130, 0.16)',
+      backgroundColor: overlay.accentTint,
     },
     pillTextColumn: {
       flex: 1,

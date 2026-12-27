@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { StyleSheet,
+import {
+  StyleSheet,
   Text,
   type StyleProp,
   type TextStyle,

@@ -96,6 +96,8 @@ export interface OverlayColors {
   onPrimaryFill: string;
   buttonMuted: string;
   shadow: string;
+  /** Soft green halo behind a map pill icon, fixed in both modes. */
+  accentTint: string;
 }
 
 export const lightColors: ThemeColors = {
@@ -165,4 +167,5 @@ export const overlayColors: OverlayColors = {
   onPrimaryFill: '#FFFFFF',
   buttonMuted: 'rgba(244, 240, 230, 0.13)',
   shadow: '#000000',
+  accentTint: 'rgba(107, 203, 130, 0.16)',
 };

@@ -8,7 +8,7 @@ import MapView, {
 } from 'react-native-maps';
 
 import {
-  getDisplayLabel,
+  getDetailTitle,
   type Coordinates,
   type PlantRecord,
 } from '../domain/plant';
@@ -116,7 +116,7 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
                   latitude: plant.latitude,
                   longitude: plant.longitude,
                 }}
-                title={getDisplayLabel(plant)}
+                title={getDetailTitle(plant)}
                 pinColor={
                   isAdjusting ? colors.pinAdjusting : colors.pinDefault
                 }

@@ -111,7 +111,7 @@ export default function SeasonalActivitiesSelector(
                 <SymbolView
                   name={ACTIVITY_SYMBOLS[type]}
                   size={16}
-                  tintColor={colors.primary}
+                  tintColor={earthWell ? colors.earth : colors.primary}
                   accessibilityElementsHidden
                   importantForAccessibility="no"
                 />

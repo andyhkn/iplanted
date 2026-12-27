@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
-import { MIN_TOUCH_TARGET, PRESSED_OPACITY, spacing } from '../../theme/tokens';
+import { PRESSED_OPACITY, spacing } from '../../theme/tokens';
 
 export interface ListRowProps {
   children: ReactNode;

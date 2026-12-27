@@ -228,7 +228,7 @@ function PreviewBody() {
             />
           ) : null}
         </ListRow>
-        <ListRow last>
+        <ListRow last style={styles.selectRowWrap}>
           <SelectField
             value="Meyer Lemon"
             placeholder="Choose a value"
@@ -537,6 +537,9 @@ const styles = StyleSheet.create({
   },
   selectRow: {
     flex: 1,
+  },
+  selectRowWrap: {
+    paddingVertical: 0,
   },
   footnote: {
     ...typography.footnote,

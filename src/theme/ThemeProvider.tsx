@@ -1,11 +1,19 @@
 import {
   createContext,
+  useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useState,
   type ReactNode,
 } from 'react';
-import { useColorScheme } from 'react-native';
+import { Appearance, useColorScheme } from 'react-native';
 
+import {
+  loadAppearancePreference,
+  saveAppearancePreference,
+  type AppearancePreference,
+} from '../features/appearancePreference';
 import {
   darkColors,
   lightColors,
@@ -18,6 +26,8 @@ import {
 
 export type ColorScheme = 'light' | 'dark';
 
+export type { AppearancePreference };
+
 export interface Theme {
   colorScheme: ColorScheme;
   isDark: boolean;
@@ -25,6 +35,10 @@ export interface Theme {
   overlay: OverlayColors;
   spacing: typeof spacing;
   typography: typeof typography;
+  /** The saved appearance choice: follow the phone, or force light / dark. */
+  preference: AppearancePreference;
+  /** Save a new appearance choice and apply it at once. */
+  setPreference: (next: AppearancePreference) => void;
   /** Status bar style for a white (or dark) modal screen. */
   statusBarStyle: 'dark' | 'light';
 }
@@ -35,7 +49,11 @@ export function statusBarStyleForModal(
   return scheme === 'dark' ? 'light' : 'dark';
 }
 
-function buildTheme(scheme: ColorScheme): Theme {
+function buildTheme(
+  scheme: ColorScheme,
+  preference: AppearancePreference,
+  setPreference: (next: AppearancePreference) => void,
+): Theme {
   return {
     colorScheme: scheme,
     isDark: scheme === 'dark',
@@ -43,15 +61,23 @@ function buildTheme(scheme: ColorScheme): Theme {
     overlay: overlayColors,
     spacing,
     typography,
+    preference,
+    setPreference,
     statusBarStyle: statusBarStyleForModal(scheme),
   };
 }
 
-const ThemeContext = createContext<Theme>(buildTheme('light'));
+function noopSetPreference() {
+  // The default context value is never shown before the provider mounts.
+}
+
+const ThemeContext = createContext<Theme>(
+  buildTheme('light', 'system', noopSetPreference),
+);
 
 export interface ThemeProviderProps {
   children: ReactNode;
-  /** Phase 3 preview screen can force a scheme. */
+  /** The design preview screen can force a scheme without saving it. */
   colorSchemeOverride?: ColorScheme;
 }
 
@@ -60,9 +86,53 @@ export function ThemeProvider({
   colorSchemeOverride,
 }: ThemeProviderProps) {
   const system = useColorScheme();
+  const [preference, setPreferenceState] =
+    useState<AppearancePreference>('system');
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void loadAppearancePreference().then((saved) => {
+      if (!active) {
+        return;
+      }
+      setPreferenceState(saved);
+      setLoaded(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const setPreference = useCallback((next: AppearancePreference) => {
+    setPreferenceState(next);
+    void saveAppearancePreference(next);
+  }, []);
+
+  const systemScheme: ColorScheme = system === 'dark' ? 'dark' : 'light';
   const scheme: ColorScheme =
-    colorSchemeOverride ?? (system === 'dark' ? 'dark' : 'light');
-  const theme = useMemo(() => buildTheme(scheme), [scheme]);
+    colorSchemeOverride ??
+    (preference === 'system' ? systemScheme : preference);
+
+  // Keep native UI (alerts, keyboards) in step with the saved choice. Skipped
+  // while a preview forces its own scheme, so the preview never saves a mode.
+  useEffect(() => {
+    if (colorSchemeOverride !== undefined || !loaded) {
+      return;
+    }
+    try {
+      Appearance.setColorScheme(
+        preference === 'system' ? 'auto' : preference,
+      );
+    } catch {
+      // Older builds without the override still follow our own tokens.
+    }
+  }, [preference, colorSchemeOverride, loaded]);
+
+  const theme = useMemo(
+    () => buildTheme(scheme, preference, setPreference),
+    [scheme, preference, setPreference],
+  );
 
   return (
     <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>

@@ -13,6 +13,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
 import * as Crypto from 'expo-crypto';
+import { getLocales } from 'expo-localization';
 
 import OrchardMap, {
   type Coordinates,
@@ -55,6 +56,7 @@ import {
   ACTIVITY_LABELS,
   MONTH_SHORT_LABELS,
 } from './src/domain/activities';
+import { getInitialMapRegion } from './src/domain/starterRegion';
 import {
   ThemeProvider,
   useTheme,
@@ -70,8 +72,6 @@ import {
   tabularNums,
   typography,
 } from './src/theme/tokens';
-
-const NZ_OVERVIEW: Coordinates = { latitude: -41.2, longitude: 173.2 };
 
 type UiState =
   | { kind: 'idle' }
@@ -92,22 +92,6 @@ type BootState =
       repository: PlantsRepository;
       plants: PlantRecord[];
     };
-
-function getInitialCamera(plants: PlantRecord[]): {
-  center: Coordinates;
-  zoom: 'orchard' | 'overview';
-} {
-  const latest = [...plants].sort((a, b) =>
-    b.updated_at.localeCompare(a.updated_at),
-  )[0];
-  if (latest) {
-    return {
-      center: { latitude: latest.latitude, longitude: latest.longitude },
-      zoom: 'orchard',
-    };
-  }
-  return { center: NZ_OVERVIEW, zoom: 'overview' };
-}
 
 function LoadingScreen() {
   const { colors, statusBarStyle } = useTheme();
@@ -171,7 +155,10 @@ function OrchardScreen({
 
   const [plants, setPlants] = useState<PlantRecord[]>(initialPlants);
   const [ui, setUi] = useState<UiState>({ kind: 'idle' });
-  const [initialCamera] = useState(() => getInitialCamera(initialPlants));
+  // Start on the most recent plant, or on the country in the phone's locale.
+  const [initialRegion] = useState(() =>
+    getInitialMapRegion(initialPlants, getLocales()[0]?.regionCode),
+  );
   const [myLocationEnabled, setMyLocationEnabled] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [exploreFilter, setExploreFilter] = useState<ExploreFilter>(() =>
@@ -181,6 +168,15 @@ function OrchardScreen({
   const [isImporting, setIsImporting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // Cold-start location. Separate from gpsRequestId and isLocating, so it
+  // never cancels, or is cancelled by, Locate me and Use my location.
+  const startupAttempted = useRef(false);
+  const startupCanMoveCamera = useRef(true);
+  // Only the first start with no saved plants moves the camera to the fix.
+  const startupMayZoom = useRef(initialPlants.length === 0);
+  const uiKind = useRef(ui.kind);
+  uiKind.current = ui.kind;
+
   useEffect(() => {
     if (notice === null) {
       return;
@@ -189,6 +185,37 @@ function OrchardScreen({
     const timer = setTimeout(() => setNotice(null), 6000);
     return () => clearTimeout(timer);
   }, [notice]);
+
+  async function runStartupLocation() {
+    const outcome = await getOneTimeLocation('balanced');
+    if (outcome.kind !== 'ok') {
+      // Stay quiet: the map already shows a sensible place.
+      return;
+    }
+    setMyLocationEnabled(true);
+    if (!startupCanMoveCamera.current || !startupMayZoom.current) {
+      return;
+    }
+    if (uiKind.current !== 'idle') {
+      return;
+    }
+    mapRef.current?.centerOn(
+      outcome.coordinates,
+      outcome.isReduced ? 'reduced' : 'orchard',
+    );
+  }
+
+  function handleMapReady() {
+    if (startupAttempted.current) {
+      return;
+    }
+    startupAttempted.current = true;
+    void runStartupLocation();
+  }
+
+  function handleMapInteract() {
+    startupCanMoveCamera.current = false;
+  }
 
   function cancelPendingGps() {
     gpsRequestId.current += 1;
@@ -742,10 +769,11 @@ function OrchardScreen({
         candidate={candidate}
         adjustingPlantId={ui.kind === 'adjusting' ? ui.plantId : null}
         isMyLocationEnabled={myLocationEnabled}
-        initialCenter={initialCamera.center}
-        initialZoom={initialCamera.zoom}
+        initialRegion={initialRegion}
         onMapPress={handleMapPress}
         onMarkerPress={handleMarkerPress}
+        onMapReady={handleMapReady}
+        onUserInteract={handleMapInteract}
       />
 
       <View

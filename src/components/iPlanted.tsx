@@ -23,8 +23,10 @@ import {
 
 export type { Coordinates };
 
+export type MapZoom = 'orchard' | 'overview' | 'reduced';
+
 export interface OrchardMapHandle {
-  centerOn(coords: Coordinates, zoom?: 'orchard' | 'overview'): void;
+  centerOn(coords: Coordinates, zoom?: MapZoom): void;
 }
 
 export interface OrchardMapProps {
@@ -33,16 +35,22 @@ export interface OrchardMapProps {
   candidate: Coordinates | null;
   adjustingPlantId: string | null;
   isMyLocationEnabled: boolean;
-  initialCenter: Coordinates;
-  initialZoom: 'orchard' | 'overview';
+  /** The first camera. Read once, so the map never remounts. */
+  initialRegion: Region;
   onMapPress: (coords: Coordinates) => void;
   onMarkerPress: (plantId: string) => void;
+  /** Fires once when the map is ready to show a camera move. */
+  onMapReady?: () => void;
+  /** Fires on a real user touch or drag, never on a programmatic move. */
+  onUserInteract?: () => void;
 }
 
-const DELTAS = {
-  orchard: { latitudeDelta: 0.001, longitudeDelta: 0.001 },
-  overview: { latitudeDelta: 12, longitudeDelta: 12 },
-} as const;
+const DELTAS: Record<MapZoom, { latitudeDelta: number; longitudeDelta: number }> =
+  {
+    orchard: { latitudeDelta: 0.001, longitudeDelta: 0.001 },
+    overview: { latitudeDelta: 12, longitudeDelta: 12 },
+    reduced: { latitudeDelta: 0.1, longitudeDelta: 0.1 },
+  };
 
 const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
   function OrchardMap(props, ref) {
@@ -52,25 +60,23 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
       candidate,
       adjustingPlantId,
       isMyLocationEnabled,
-      initialCenter,
-      initialZoom,
+      initialRegion,
       onMapPress,
       onMarkerPress,
+      onMapReady,
+      onUserInteract,
     } = props;
 
     const mapRef = useRef<MapView | null>(null);
     const reduceMotion = useReduceMotion();
 
-    // Build the first camera once. A changing key or region would remount the map.
-    const [initialRegion] = useState<Region>(() => ({
-      ...initialCenter,
-      ...DELTAS[initialZoom],
-    }));
+    // Read the first camera once. A changing key or region would remount the map.
+    const [firstRegion] = useState<Region>(() => initialRegion);
 
     useImperativeHandle(
       ref,
       () => ({
-        centerOn(coords: Coordinates, zoom: 'orchard' | 'overview' = 'orchard') {
+        centerOn(coords: Coordinates, zoom: MapZoom = 'orchard') {
           mapRef.current?.animateToRegion(
             { ...coords, ...DELTAS[zoom] },
             reduceMotion ? 0 : 350,
@@ -81,6 +87,7 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
     );
 
     const handleMapPress = (event: MapPressEvent) => {
+      onUserInteract?.();
       // Marker taps also arrive here on iOS. Ignore them.
       if (event.nativeEvent.action === 'marker-press') {
         return;
@@ -101,7 +108,7 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
         <MapView
           ref={mapRef}
           style={StyleSheet.absoluteFill}
-          initialRegion={initialRegion}
+          initialRegion={firstRegion}
           mapType="hybrid"
           moveOnMarkerPress={false}
           showsMyLocationButton={false}
@@ -113,6 +120,9 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
           rotateEnabled={false}
           accessibilityLabel="Orchard map"
           onPress={handleMapPress}
+          onMapReady={() => onMapReady?.()}
+          onPanDrag={() => onUserInteract?.()}
+          onTouchStart={() => onUserInteract?.()}
         >
           {plants.map((plant) => {
             const isAdjusting =

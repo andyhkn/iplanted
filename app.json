@@ -18,12 +18,13 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "iPlanted uses your location to put a plant pin at your current spot. You can also place pins by tapping the map.",
+          "locationWhenInUsePermission": "iPlanted uses your location to show where you are on the map and to place plants.",
           "locationAlwaysPermission": false,
           "locationAlwaysAndWhenInUsePermission": false
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-localization"
     ]
   }
 }

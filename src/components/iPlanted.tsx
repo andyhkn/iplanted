@@ -1,5 +1,5 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import MapView, {
   Marker,
   type MapPressEvent,
@@ -18,6 +18,7 @@ import {
   CANDIDATE_PIN_IMAGE,
   PIN_ANCHOR,
   PIN_CENTER_OFFSET,
+  PIN_SIZE,
   getCategoryPinImage,
 } from './categoryPins';
 
@@ -136,11 +137,6 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
                   longitude: plant.longitude,
                 }}
                 title={getDetailTitle(plant)}
-                image={
-                  isAdjusting
-                    ? ADJUSTING_PIN_IMAGE
-                    : getCategoryPinImage(plant.category)
-                }
                 centerOffset={PIN_CENTER_OFFSET}
                 anchor={PIN_ANCHOR}
                 stopPropagation
@@ -148,7 +144,22 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
                   event.stopPropagation?.();
                   handleMarkerPress(plant.id);
                 }}
-              />
+              >
+                {/**
+                 * The pin is a child view, not the `image` prop. In Bridgeless
+                 * mode the `image` prop cannot load a local PNG and draws
+                 * nothing. A plain Image child snapshots reliably.
+                 */}
+                <Image
+                  source={
+                    isAdjusting
+                      ? ADJUSTING_PIN_IMAGE
+                      : getCategoryPinImage(plant.category)
+                  }
+                  style={PIN_SIZE}
+                  fadeDuration={0}
+                />
+              </Marker>
             );
           })}
 
@@ -158,11 +169,16 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
               identifier="candidate"
               coordinate={candidate}
               title="New plant position"
-              image={CANDIDATE_PIN_IMAGE}
               centerOffset={PIN_CENTER_OFFSET}
               anchor={PIN_ANCHOR}
               stopPropagation
-            />
+            >
+              <Image
+                source={CANDIDATE_PIN_IMAGE}
+                style={PIN_SIZE}
+                fadeDuration={0}
+              />
+            </Marker>
           ) : null}
         </MapView>
       </View>

@@ -94,13 +94,7 @@ export default function SettingsModal(props: SettingsModalProps) {
 
   return (
     <ModalScreen onRequestClose={onClose} topSpacing={spacing[8]}>
-      <ModalHeader
-        title="More"
-        leftLabel="Close"
-        onLeft={onClose}
-        rightLabel="Done"
-        onRight={onClose}
-      />
+      <ModalHeader title="More" leftLabel="Close" onLeft={onClose} />
 
       <Text
         style={[
@@ -179,6 +173,10 @@ export default function SettingsModal(props: SettingsModalProps) {
             )}
           </ListRow>
         </Card>
+        <Text style={[styles.footnote, { color: colors.textMuted }]}>
+          Your plant records live on this device only. Deleting the app erases
+          them. Export a CSV to create a backup so you can restore it later.
+        </Text>
 
         <SectionHeader title="Appearance" style={styles.sectionTitle} />
         <Card>
@@ -230,17 +228,31 @@ export default function SettingsModal(props: SettingsModalProps) {
             </View>
           </View>
         </Card>
-        <Text style={[styles.footnote, { color: colors.textMuted }]}>
-          Map placement controls stay dark over satellite imagery in both
-          modes.
-        </Text>
 
-        <SectionHeader title="On-device storage" style={styles.sectionTitle} />
+        <SectionHeader title="Information" style={styles.sectionTitle} />
         <Card>
-          <View style={styles.infoBody}>
+          <View style={styles.infoGroup}>
+            <Text style={[styles.infoHeading, { color: colors.textPrimary }]}>
+              Help
+            </Text>
             <Text style={[styles.infoText, { color: colors.textSecondary }]}>
-              Your plant records live on this phone only. Deleting the app erases
-              them. Export a CSV now and then to keep a safe backup.
+              Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do
+              eiusmod tempor incididunt ut labore et dolore magna aliqua.
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.infoDivider,
+              { backgroundColor: colors.borderHairline },
+            ]}
+          />
+          <View style={styles.infoGroup}>
+            <Text style={[styles.infoHeading, { color: colors.textPrimary }]}>
+              About
+            </Text>
+            <Text style={[styles.infoText, { color: colors.textSecondary }]}>
+              Lorem ipsum dolor sit amet, consectetur adipiscing elit. Ut enim ad
+              minim veniam, quis nostrud exercitation ullamco laboris.
             </Text>
           </View>
         </Card>
@@ -349,11 +361,19 @@ const styles = StyleSheet.create({
     marginTop: spacing[8],
     marginLeft: spacing[4],
   },
-  infoBody: {
+  infoGroup: {
     paddingHorizontal: spacing[16],
     paddingVertical: spacing[16],
+    gap: spacing[4],
+  },
+  infoHeading: {
+    ...typography.subheadStrong,
   },
   infoText: {
     ...typography.footnote,
+  },
+  infoDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: spacing[16],
   },
 });

@@ -36,6 +36,8 @@ export interface OrchardMapProps {
   candidate: Coordinates | null;
   adjustingPlantId: string | null;
   isMyLocationEnabled: boolean;
+  /** The plant whose floating name card is open, if any. */
+  selectedPlantId?: string | null;
   /** The first camera. Read once, so the map never remounts. */
   initialRegion: Region;
   onMapPress: (coords: Coordinates) => void;
@@ -61,6 +63,7 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
       candidate,
       adjustingPlantId,
       isMyLocationEnabled,
+      selectedPlantId = null,
       initialRegion,
       onMapPress,
       onMarkerPress,
@@ -93,9 +96,8 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
       if (event.nativeEvent.action === 'marker-press') {
         return;
       }
-      if (mode === 'placing' || mode === 'adjusting') {
-        onMapPress(event.nativeEvent.coordinate);
-      }
+      // Idle taps clear the open name card, so forward every mode.
+      onMapPress(event.nativeEvent.coordinate);
     };
 
     const handleMarkerPress = (plantId: string) => {
@@ -136,7 +138,12 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
                   latitude: plant.latitude,
                   longitude: plant.longitude,
                 }}
-                title={getDetailTitle(plant)}
+                // A label, not a title: the floating name card replaces the
+                // native Apple Maps callout bubble.
+                accessibilityLabel={getDetailTitle(plant)}
+                zIndex={
+                  mode === 'idle' && selectedPlantId === plant.id ? 10 : 0
+                }
                 centerOffset={PIN_CENTER_OFFSET}
                 anchor={PIN_ANCHOR}
                 stopPropagation

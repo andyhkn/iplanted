@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const {
   getDetailTitle,
   getDisplayLabel,
+  resolveSelectedPlant,
 } = require('../.test-build/src/domain/plant.js');
 const {
   POLLINATION_TYPES,
@@ -542,4 +543,19 @@ test('activity month summaries and equality drive the form UI', () => {
   const copy = cloneActivities(left);
   copy.harvest.push(6);
   assert.deepEqual(left.harvest, [3, 4]);
+});
+
+
+test('resolveSelectedPlant finds the pin, or nothing', () => {
+  const plants = [{ id: 'a' }, { id: 'b' }];
+  assert.equal(resolveSelectedPlant(plants, 'b').id, 'b');
+  assert.equal(resolveSelectedPlant(plants, 'a').id, 'a');
+  // No selection.
+  assert.equal(resolveSelectedPlant(plants, null), null);
+  // The pin was deleted.
+  assert.equal(resolveSelectedPlant(plants, 'gone'), null);
+  // A filter now hides the selected plant.
+  assert.equal(resolveSelectedPlant([], 'a'), null);
+  // An empty list never throws.
+  assert.equal(resolveSelectedPlant([], null), null);
 });

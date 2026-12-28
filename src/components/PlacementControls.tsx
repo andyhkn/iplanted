@@ -30,6 +30,8 @@ export interface PlacementControlsProps {
   isLocating: boolean;
   /** Shown above the buttons inside the idle dock, e.g. the filter pill. */
   banner?: ReactNode;
+  /** Floats above the whole dock, e.g. the selected plant's name card. */
+  aboveDock?: ReactNode;
   onAdd: () => void;
   onExplore: () => void;
   onSettings: () => void;
@@ -78,6 +80,7 @@ export default function PlacementControls(props: PlacementControlsProps) {
     hasCandidate,
     isLocating,
     banner,
+    aboveDock,
     onAdd,
     onExplore,
     onSettings,
@@ -243,17 +246,22 @@ export default function PlacementControls(props: PlacementControlsProps) {
 
   return (
     <View
-      style={[
-        styles.dock,
-        {
-          bottom: insets.bottom + spacing[8],
-          backgroundColor: busyMode ? overlay.surface : colors.idleDockBg,
-          borderColor: busyMode ? overlay.border : colors.idleDockBorder,
-          shadowColor: overlay.shadow,
-        },
-      ]}
+      style={[styles.dockStack, { bottom: insets.bottom + spacing[8] }]}
       pointerEvents="box-none"
     >
+      {aboveDock}
+
+      <View
+        style={[
+          styles.dock,
+          {
+            backgroundColor: busyMode ? overlay.surface : colors.idleDockBg,
+            borderColor: busyMode ? overlay.border : colors.idleDockBorder,
+            shadowColor: overlay.shadow,
+          },
+        ]}
+        pointerEvents="box-none"
+      >
       {!busyMode ? banner : null}
 
       {busyMode ? (
@@ -289,15 +297,19 @@ export default function PlacementControls(props: PlacementControlsProps) {
           {dockAction('More', 'ellipsis', onSettings, 'More')}
         </View>
       )}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  dock: {
+  dockStack: {
     position: 'absolute',
     left: spacing[12],
     right: spacing[12],
+    gap: spacing[8],
+  },
+  dock: {
     borderRadius: radii.dock,
     borderWidth: StyleSheet.hairlineWidth,
     padding: spacing[12],

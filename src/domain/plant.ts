@@ -81,6 +81,20 @@ export function getDisplayLabel(plant: PlantIdentification): string {
 }
 
 /**
+ * The plant behind the selected pin, or null when nothing is selected, the
+ * plant was deleted, or a filter now hides it.
+ */
+export function resolveSelectedPlant(
+  plants: readonly PlantRecord[],
+  selectedPlantId: string | null,
+): PlantRecord | null {
+  if (selectedPlantId === null) {
+    return null;
+  }
+  return plants.find((plant) => plant.id === selectedPlantId) ?? null;
+}
+
+/**
  * Heading for the Detail screen: variety then common name (for example
  * "Granny Smith Apple"), then each one alone, then the category.
  */

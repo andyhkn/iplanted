@@ -21,6 +21,7 @@ import OrchardMap, {
 } from './src/components/iPlanted';
 import PlacementControls from './src/components/PlacementControls';
 import PlantDetailModal from './src/components/PlantDetailModal';
+import PlantNameCard from './src/components/PlantNameCard';
 import ExploreModal from './src/components/ExploreModal';
 import SettingsModal from './src/components/SettingsModal';
 import DesignSystemPreview from './src/components/DesignSystemPreview';
@@ -29,6 +30,7 @@ import PlantFormModal, {
 } from './src/components/PlantFormModal';
 import {
   getDetailTitle,
+  resolveSelectedPlant,
   type PlantCandidate,
   type PlantRecord,
 } from './src/domain/plant';
@@ -167,6 +169,8 @@ function OrchardScreen({
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // The pin whose floating name card is open while the map is idle.
+  const [selectedPlantId, setSelectedPlantId] = useState<string | null>(null);
 
   // Cold-start location. Separate from gpsRequestId and isLocating, so it
   // never cancels, or is cancelled by, Locate me and Use my location.
@@ -323,6 +327,7 @@ function OrchardScreen({
 
   function handleAddPlacing() {
     cancelPendingGps();
+    setSelectedPlantId(null);
     setNotice(null);
     setUi({ kind: 'placing', candidate: null });
   }
@@ -338,6 +343,9 @@ function OrchardScreen({
           accuracy_m: null,
         },
       });
+    } else if (ui.kind === 'idle') {
+      // A tap on empty map closes the name card.
+      setSelectedPlantId(null);
     } else if (ui.kind === 'adjusting') {
       cancelPendingGps();
       setUi({
@@ -440,10 +448,23 @@ function OrchardScreen({
 
   function handleMarkerPress(plantId: string) {
     setNotice(null);
-    setUi({ kind: 'viewing', plantId });
+    // A tap selects the pin and shows its name card, not the whole detail.
+    setSelectedPlantId(plantId);
+  }
+
+  function handleOpenSelectedPlant() {
+    if (selectedPlant === null) {
+      return;
+    }
+    setUi({ kind: 'viewing', plantId: selectedPlant.id });
+  }
+
+  function handleDismissNameCard() {
+    setSelectedPlantId(null);
   }
 
   function handleCloseDetail() {
+    setSelectedPlantId(null);
     setUi({ kind: 'idle' });
   }
 
@@ -486,6 +507,7 @@ function OrchardScreen({
       ) {
         setExploreFilter(createExploreFilter());
       }
+      setSelectedPlantId(null);
       setUi({ kind: 'idle' });
       setNotice('Plant deleted.');
     } catch (error) {
@@ -498,11 +520,13 @@ function OrchardScreen({
   }
 
   function handleOpenExplore() {
+    setSelectedPlantId(null);
     setNotice(null);
     setUi({ kind: 'exploring' });
   }
 
   function handleOpenSettings() {
+    setSelectedPlantId(null);
     setNotice(null);
     setUi({ kind: 'settings' });
   }
@@ -690,6 +714,10 @@ function OrchardScreen({
       : null;
 
   const visiblePlants = filterPlants(plants, exploreFilter);
+  const selectedPlant =
+    ui.kind === 'idle'
+      ? resolveSelectedPlant(visiblePlants, selectedPlantId)
+      : null;
   const filterActive = isExploreFilterActive(exploreFilter);
   const placingMode = ui.kind === 'placing' || ui.kind === 'adjusting';
 
@@ -769,6 +797,7 @@ function OrchardScreen({
         candidate={candidate}
         adjustingPlantId={ui.kind === 'adjusting' ? ui.plantId : null}
         isMyLocationEnabled={myLocationEnabled}
+        selectedPlantId={selectedPlant?.id ?? null}
         initialRegion={initialRegion}
         onMapPress={handleMapPress}
         onMarkerPress={handleMarkerPress}
@@ -858,6 +887,15 @@ function OrchardScreen({
                 />
               </Pressable>
             </View>
+          ) : null
+        }
+        aboveDock={
+          selectedPlant !== null ? (
+            <PlantNameCard
+              plant={selectedPlant}
+              onPress={handleOpenSelectedPlant}
+              onDismiss={handleDismissNameCard}
+            />
           ) : null
         }
         onAdd={handleAddPlacing}

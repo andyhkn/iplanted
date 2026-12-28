@@ -51,7 +51,7 @@ npx expo-doctor
 
 `npm test` compiles the pure modules, then runs Node's built-in test runner against real SQLite through a small adapter over `node:sqlite`.
 
-The repo standards live in [`docs/ENGINEERING_STANDARDS.md`](docs/ENGINEERING_STANDARDS.md), [`docs/TESTING_AND_QA.md`](docs/TESTING_AND_QA.md) and [`docs/APP_STORE_RELEASE.md`](docs/APP_STORE_RELEASE.md). All app source lives under `src/`; `docs/`, `tests/`, `assets/` and `scripts/` sit beside it. Run `./scripts/pack-context.sh` to pack the codebase into one file for review.
+The repo standards live in [`docs/ENGINEERING_STANDARDS.md`](docs/ENGINEERING_STANDARDS.md), [`docs/TESTING_AND_QA.md`](docs/TESTING_AND_QA.md) and [`docs/APP_STORE_RELEASE.md`](docs/APP_STORE_RELEASE.md). All app source lives under `src/`; `docs/`, `tests/`, `assets/` and `scripts/` sit beside it. Run `./scripts/pack-context.sh` to pack the app into a zip for review; add `--with-qa` to include the tests, docs, Maestro flows, CI workflow and scripts.
 
 ## Known limitations
 

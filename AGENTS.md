@@ -20,7 +20,7 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 ## Repo layout
 
 - `src/` is the whole app. `docs/`, `tests/`, `maestro/`, `baselines/`, `assets/` and `scripts/` sit beside it at the top level, outside `src/`.
-- `scripts/pack-context.sh` packs `src/`, `tests/`, `docs/` and the config files into `build/context-pack.txt` for a whole-codebase review. `build/` is ignored by Git.
+- `scripts/pack-context.sh` packs the app into a zip for a whole-codebase review: `src/`, `index.ts` and the config files go in, and `--with-qa` adds `tests/`, `docs/`, `maestro/`, `.github/` and `scripts/`. It saves `iplanted-planning-context.zip` (or `iplanted-planning-with-qa.zip`) in your Downloads folder, outside the repo, and leaves out image files.
 - `maestro/` holds the end-to-end journeys. They need an `expo-dev-client` build, so they are written but not yet run; see `maestro/README.md`.
 - `.github/workflows/ci.yml` runs the four checks plus `npm audit --audit-level=high` on every pull request.
 

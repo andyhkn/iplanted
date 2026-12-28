@@ -23,6 +23,7 @@ import PlacementControls from './src/components/PlacementControls';
 import PlantDetailModal from './src/components/PlantDetailModal';
 import PlantNameCard from './src/components/PlantNameCard';
 import ExploreModal from './src/components/ExploreModal';
+import QuickGuideView from './src/components/QuickGuideView';
 import SettingsModal from './src/components/SettingsModal';
 import DesignSystemPreview from './src/components/DesignSystemPreview';
 import PlantFormModal, {
@@ -60,6 +61,11 @@ import {
 } from './src/domain/activities';
 import { getInitialMapRegion } from './src/domain/starterRegion';
 import {
+  loadQuickGuideSeen,
+  saveQuickGuideSeen,
+} from './src/features/quickGuidePreference';
+import ModalScreen from './src/components/ui/ModalScreen';
+import {
   ThemeProvider,
   useTheme,
   useThemedStyles,
@@ -84,6 +90,7 @@ type UiState =
   | { kind: 'adjusting'; plantId: string; candidate: PlantCandidate | null }
   | { kind: 'exploring' }
   | { kind: 'settings' }
+  | { kind: 'quickGuide' }
   | { kind: 'designPreview' };
 
 type BootState =
@@ -93,6 +100,8 @@ type BootState =
       kind: 'ready';
       repository: PlantsRepository;
       plants: PlantRecord[];
+      /** The first run shows the Quick guide before the map. */
+      showQuickGuide: boolean;
     };
 
 function LoadingScreen() {
@@ -143,9 +152,11 @@ function ErrorScreen({ message }: { message: string }) {
 function OrchardScreen({
   repository,
   initialPlants,
+  initialShowQuickGuide,
 }: {
   repository: PlantsRepository;
   initialPlants: PlantRecord[];
+  initialShowQuickGuide: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
@@ -156,7 +167,10 @@ function OrchardScreen({
   const gpsRequestId = useRef(0);
 
   const [plants, setPlants] = useState<PlantRecord[]>(initialPlants);
-  const [ui, setUi] = useState<UiState>({ kind: 'idle' });
+  // The first run opens on the guide, so the map never flashes behind it.
+  const [ui, setUi] = useState<UiState>(
+    initialShowQuickGuide ? { kind: 'quickGuide' } : { kind: 'idle' },
+  );
   // Start on the most recent plant, or on the country in the phone's locale.
   const [initialRegion] = useState(() =>
     getInitialMapRegion(initialPlants, getLocales()[0]?.regionCode),
@@ -175,6 +189,7 @@ function OrchardScreen({
   // Cold-start location. Separate from gpsRequestId and isLocating, so it
   // never cancels, or is cancelled by, Locate me and Use my location.
   const startupAttempted = useRef(false);
+  const mapReady = useRef(false);
   const startupCanMoveCamera = useRef(true);
   // Only the first start with no saved plants moves the camera to the fix.
   const startupMayZoom = useRef(initialPlants.length === 0);
@@ -209,12 +224,31 @@ function OrchardScreen({
     );
   }
 
-  function handleMapReady() {
-    if (startupAttempted.current) {
+  /**
+   * The cold-start fix waits for a ready map and an idle screen, so it never
+   * moves the camera while the first-run guide is still open.
+   */
+  function runStartupLocationWhenReady() {
+    if (startupAttempted.current || !mapReady.current) {
+      return;
+    }
+    if (uiKind.current !== 'idle') {
       return;
     }
     startupAttempted.current = true;
     void runStartupLocation();
+  }
+
+  function handleMapReady() {
+    mapReady.current = true;
+    runStartupLocationWhenReady();
+  }
+
+  function handleDismissQuickGuide() {
+    void saveQuickGuideSeen();
+    uiKind.current = 'idle';
+    setUi({ kind: 'idle' });
+    runStartupLocationWhenReady();
   }
 
   function handleMapInteract() {
@@ -930,6 +964,15 @@ function OrchardScreen({
         />
       ) : null}
 
+      {ui.kind === 'quickGuide' ? (
+        <ModalScreen
+          onRequestClose={handleDismissQuickGuide}
+          topSpacing={spacing[8]}
+        >
+          <QuickGuideView mode="onboarding" onDone={handleDismissQuickGuide} />
+        </ModalScreen>
+      ) : null}
+
       {ui.kind === 'settings' ? (
         <SettingsModal
           plantCount={plants.length}
@@ -963,6 +1006,7 @@ function OrchardScreen({
           ui.kind === 'editing' ||
           ui.kind === 'exploring' ||
           ui.kind === 'settings' ||
+          ui.kind === 'quickGuide' ||
           ui.kind === 'designPreview'
             ? theme.statusBarStyle
             : 'light'
@@ -984,9 +1028,17 @@ function RootScreen() {
         const repository = createPlantsRepository(db, {
           newId: () => Crypto.randomUUID(),
         });
-        const plants = await repository.getAllPlants();
+        const [plants, quickGuideSeen] = await Promise.all([
+          repository.getAllPlants(),
+          loadQuickGuideSeen(),
+        ]);
         if (active) {
-          setBoot({ kind: 'ready', repository, plants });
+          setBoot({
+            kind: 'ready',
+            repository,
+            plants,
+            showQuickGuide: !quickGuideSeen,
+          });
         }
       } catch (error) {
         if (active) {
@@ -1014,7 +1066,11 @@ function RootScreen() {
   }
 
   return (
-    <OrchardScreen repository={boot.repository} initialPlants={boot.plants} />
+    <OrchardScreen
+      repository={boot.repository}
+      initialPlants={boot.plants}
+      initialShowQuickGuide={boot.showQuickGuide}
+    />
   );
 }
 

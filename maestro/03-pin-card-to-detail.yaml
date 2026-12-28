@@ -3,7 +3,7 @@ appId: nz.placeholder.iPlanted
 ---
 - launchApp:
     clearState: true
-- assertVisible: "Quick guide"
+- assertVisible: "Welcome to iPlanted"
 - tapOn: "Get started"
 
 # Seed one plant through the form.
@@ -22,16 +22,20 @@ appId: nz.placeholder.iPlanted
     point: "50%,45%"
 - assertVisible: "Open details for Apple"
 
-# Second tap on the same pin opens the detail sheet.
+# Second tap on the same pin opens the detail sheet. This plant has only a
+# category and a common name, so "Seasonal activities" and "Other details" stay
+# hidden; the title and the action row are always shown.
 - tapOn:
     point: "50%,45%"
-- assertVisible: "Seasonal activities"
-- assertVisible: "Other details"
+- assertVisible: "Apple"
+- assertVisible: "Adjust location"
+- assertVisible: "Delete plant"
 - tapOn: "Delete plant"
 - tapOn: "Cancel"
 
-# A tap on empty map clears the selection.
-- tapOn: "Close"
+# The detail sheet leaves with its "Map" back label, then a tap on empty map
+# clears the card.
+- tapOn: "Map"
 - tapOn:
     point: "70%,30%"
 - assertNotVisible: "Open details for Apple"

@@ -10,12 +10,13 @@ appId: nz.placeholder.iPlanted
 - assertVisible: "Explore"
 - assertVisible: "Find plants"
 
-# Category filter.
-- tapOn: "Category"
+# Category chips sit inline on the Explore sheet, so the chip is tapped
+# directly; there is no "Category" row to open first.
 - tapOn: "Fruit"
 
-# Common name filter.
-- tapOn: "Common name"
+# Common name opens its own list. The row carries the label "Filter by common
+# name", so that is what the tap has to name.
+- tapOn: "Filter by common name"
 - tapOn: "Apple"
 
 # Seasonal activities.
@@ -23,7 +24,7 @@ appId: nz.placeholder.iPlanted
 - tapOn: "Harvest"
 
 # Apply and confirm the filter pill shows the summary.
-- tapOn: "Show plants"
+- tapOn: "Show on map"
 - assertVisible: "Clear filters"
 
 # Clearing the filter returns to the unfiltered map.

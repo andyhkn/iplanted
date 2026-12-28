@@ -3,7 +3,7 @@ appId: nz.placeholder.iPlanted
 ---
 - launchApp:
     clearState: true
-- assertVisible: "Quick guide"
+- assertVisible: "Welcome to iPlanted"
 - tapOn: "Get started"
 
 # Place a pin on the map.
@@ -22,7 +22,10 @@ appId: nz.placeholder.iPlanted
 - tapOn: "Apple"
 - tapOn: "Save"
 
-# The new plant is on the map and its card is visible.
+# Saving returns to the map with nothing selected, so tap the new pin to show
+# its card.
+- tapOn:
+    point: "50%,45%"
 - assertVisible: "Open details for Apple"
 
 # Open the detail sheet, then edit the variety.

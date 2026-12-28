@@ -10,9 +10,9 @@ appId: nz.placeholder.iPlanted
 - assertVisible: "Appearance"
 - assertVisible: "0 plants saved on this device."
 
-# Appearance: switch to Dark, then back to the system setting.
+# Appearance has only Light and Dark, so switch to Dark, then back to Light.
 - tapOn: "Dark"
-- tapOn: "System"
+- tapOn: "Light"
 
 # Info rows.
 - tapOn: "Quick guide"

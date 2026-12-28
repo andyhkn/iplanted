@@ -87,12 +87,6 @@ export default function AboutView({ onBack }: AboutViewProps) {
         ]}
       >
         <View style={styles.section}>
-          <Text
-            accessibilityRole="header"
-            style={[styles.title, { color: colors.textHeading }]}
-          >
-            About iPlanted
-          </Text>
           <Text style={[styles.lead, { color: colors.textHeading }]}>
             Your garden, mapped, and recorded.
           </Text>

@@ -18,35 +18,35 @@ import { getLocales } from 'expo-localization';
 import OrchardMap, {
   type Coordinates,
   type OrchardMapHandle,
-} from './src/components/iPlanted';
-import PlacementControls from './src/components/PlacementControls';
-import PlantDetailModal from './src/components/PlantDetailModal';
-import PlantNameCard from './src/components/PlantNameCard';
-import ExploreModal from './src/components/ExploreModal';
-import QuickGuideView from './src/components/QuickGuideView';
-import SettingsModal from './src/components/SettingsModal';
-import DesignSystemPreview from './src/components/DesignSystemPreview';
+} from './components/iPlanted';
+import PlacementControls from './components/PlacementControls';
+import PlantDetailModal from './components/PlantDetailModal';
+import PlantNameCard from './components/PlantNameCard';
+import ExploreModal from './components/ExploreModal';
+import QuickGuideView from './components/QuickGuideView';
+import SettingsModal from './components/SettingsModal';
+import DesignSystemPreview from './components/DesignSystemPreview';
 import PlantFormModal, {
   type PlantFormValues,
-} from './src/components/PlantFormModal';
+} from './components/PlantFormModal';
 import {
   getDetailTitle,
   resolveSelectedPlant,
   type PlantCandidate,
   type PlantRecord,
-} from './src/domain/plant';
-import { openAppDatabase } from './src/db/database';
+} from './domain/plant';
+import { openAppDatabase } from './db/database';
 import {
   createPlantsRepository,
   type PlantsRepository,
-} from './src/db/plantsRepository';
+} from './db/plantsRepository';
 import {
   getOneTimeLocation,
   openLocationSettings,
   type LocationOutcome,
-} from './src/features/locationService';
-import { exportPlantsCsv } from './src/features/csvExport';
-import { pickImportCsv } from './src/features/csvImport';
+} from './features/locationService';
+import { exportPlantsCsv } from './features/csvExport';
+import { pickImportCsv } from './features/csvImport';
 import {
   createExploreFilter,
   filterPlants,
@@ -54,24 +54,24 @@ import {
   plantMatchesExploreFilter,
   resolveFilterMonth,
   type ExploreFilter,
-} from './src/domain/exploreFilter';
+} from './domain/exploreFilter';
 import {
   ACTIVITY_LABELS,
   MONTH_SHORT_LABELS,
-} from './src/domain/activities';
-import { getInitialMapRegion } from './src/domain/starterRegion';
+} from './domain/activities';
+import { getInitialMapRegion } from './domain/starterRegion';
 import {
   loadQuickGuideSeen,
   saveQuickGuideSeen,
-} from './src/features/quickGuidePreference';
-import ModalScreen from './src/components/ui/ModalScreen';
+} from './features/quickGuidePreference';
+import ModalScreen from './components/ui/ModalScreen';
 import {
   ThemeProvider,
   useTheme,
   useThemedStyles,
   type Theme,
-} from './src/theme/ThemeProvider';
-import { useTextScale } from './src/theme/useTextScale';
+} from './theme/ThemeProvider';
+import { useTextScale } from './theme/useTextScale';
 import {
   MIN_TOUCH_TARGET,
   PRESSED_OPACITY,
@@ -79,7 +79,7 @@ import {
   spacing,
   tabularNums,
   typography,
-} from './src/theme/tokens';
+} from './theme/tokens';
 
 type UiState =
   | { kind: 'idle' }
@@ -999,7 +999,7 @@ function OrchardScreen({
         />
       ) : null}
 
-      {ui.kind === 'designPreview' ? (
+      {__DEV__ && ui.kind === 'designPreview' ? (
         <DesignSystemPreview onClose={() => setUi({ kind: 'settings' })} />
       ) : null}
 

@@ -1,0 +1,49 @@
+# Add a plant, edit it, adjust its position, delete it, then prove it stayed gone.
+appId: nz.placeholder.iPlanted
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Quick guide"
+- tapOn: "Get started"
+
+# Place a pin on the map.
+- tapOn: "Add a plant"
+- assertVisible: "Tap anywhere on the map"
+- tapOn:
+    point: "50%,45%"
+- assertVisible: "Continue"
+- tapOn: "Continue"
+
+# The form needs at least one identification field.
+- assertVisible: "Save"
+- tapOn: "Category"
+- tapOn: "Fruit"
+- tapOn: "Common name"
+- tapOn: "Apple"
+- tapOn: "Save"
+
+# The new plant is on the map and its card is visible.
+- assertVisible: "Open details for Apple"
+
+# Open the detail sheet, then edit the variety.
+- tapOn: "Open details for Apple"
+- assertVisible: "Apple"
+- tapOn: "Edit"
+- tapOn: "Variety"
+- inputText: "Braeburn"
+- tapOn: "Save"
+
+# Adjust the position, then save the new location.
+- tapOn: "Adjust location"
+- assertVisible: "Update plant location"
+- tapOn:
+    point: "55%,50%"
+- tapOn: "Save location"
+
+# Delete it and confirm.
+- tapOn: "Delete plant"
+- tapOn: "Delete"
+
+# Relaunch: the plant must not come back.
+- launchApp
+- assertVisible: "No plants yet — tap Add to place your first plant"

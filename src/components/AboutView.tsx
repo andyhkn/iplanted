@@ -179,9 +179,6 @@ const styles = StyleSheet.create({
   section: {
     gap: spacing[8],
   },
-  title: {
-    ...typography.largeTitle,
-  },
   lead: {
     ...typography.bodyStrong,
   },

@@ -10,12 +10,29 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 
 ## Architecture
 
-- This app does **not** use Expo Router. The entry is `index.ts`, which registers `App.tsx`.
-- `App.tsx` is one screen: a map with a small state machine (`UiState`) that opens React Native `<Modal>` full-screen views. Do not add routes or a navigation library.
+- This app does **not** use Expo Router. The entry is `index.ts`, which registers `src/App.tsx`.
+- `src/App.tsx` is one screen: a map with a small state machine (`UiState`) that opens React Native `<Modal>` full-screen views. Do not add routes or a navigation library. All app source lives under `src/`.
 - UI components live in `src/components/`. Shared primitives (modal shell, header, button, section header, select field, list row) live in `src/components/ui/`.
 - Design tokens and theming live in `src/theme/`: `tokens.ts` (spacing, radii, type, colours, overlay colours), `ThemeProvider.tsx` (`useTheme`, `useThemedStyles`), `useTextScale.ts` (Dynamic Type breakpoints).
 - Never stack React Native `<Modal>`s. Swap content inside the one open modal instead.
 - `app.json` sets `"userInterfaceStyle": "automatic"`. Colours come from `lightColors` / `darkColors` in `src/theme/tokens.ts`. Never hardcode a colour in a component, and never paint white text on `colors.primary` — use `colors.onPrimary`.
+
+## Repo layout
+
+- `src/` is the whole app. `docs/`, `tests/`, `maestro/`, `baselines/`, `assets/` and `scripts/` sit beside it at the top level, outside `src/`.
+- `scripts/pack-context.sh` packs `src/`, `tests/`, `docs/` and the config files into `build/context-pack.txt` for a whole-codebase review. `build/` is ignored by Git.
+- `maestro/` holds the end-to-end journeys. They need an `expo-dev-client` build, so they are written but not yet run; see `maestro/README.md`.
+- `.github/workflows/ci.yml` runs the four checks plus `npm audit --audit-level=high` on every pull request.
+
+## Standards documents
+
+These three living documents are the repo-owned standards. Read the one that covers your change before you start, and keep it correct when behaviour changes:
+
+- [`docs/ENGINEERING_STANDARDS.md`](docs/ENGINEERING_STANDARDS.md) — architecture boundaries, TypeScript, theming and accessibility, error handling, non-destructive SQLite migrations, performance targets, tooling.
+- [`docs/TESTING_AND_QA.md`](docs/TESTING_AND_QA.md) — test pyramid, what to test where, Maestro journeys, visual baselines, benchmarks, PR gates versus device gates, and the rule that an agent must never weaken a test.
+- [`docs/APP_STORE_RELEASE.md`](docs/APP_STORE_RELEASE.md) — App Review compliance, privacy disclosures, the EAS build, TestFlight and submit runbook, release checklist.
+
+Changes to `docs/`, `tests/`, `src/db/migrations.ts`, `app.json` and `baselines/` need human review. Never weaken a standard, test or baseline to make a check pass.
 
 ## Expo Services
 
@@ -31,7 +48,8 @@ Docs: https://docs.expo.dev/eas/index.md
 - Keep `src/domain/`, `src/utils/`, `src/db/`, `src/features/csvFormat.ts` and `src/features/csvImportFormat.ts` free of React Native, theme and UI imports. `tsconfig.test.json` compiles them for Node's test runner with no DOM and no native modules.
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library, run `npx @expo/agent-cli status` to learn whether the app is compatible with Expo Go or needs a development build.
-- Install packages with `npx @expo/agent-cli install <package>`, never with npm, yarn, pnpm, or bun add. It resolves SDK-compatible versions.
+- Install packages with `npx @expo/agent-cli install <package>`, never with npm, yarn, pnpm, or bun add. It resolves SDK-compatible versions. This also applies to commands quoted in `README.md`.
+- Schema changes from version 5 onward must preserve user data. `src/db/migrations.ts` currently resets the test tables on purpose in v2 to v4, which is only acceptable while the data is Expo Go test data. `assertNonDestructiveMigrations` throws if a later migration drops `plants` or `plant_activities`; keep it, and keep the tests in `tests/migrations.test.cjs` green.
 - Before you declare a task done, run the checks this repo actually has: `npx tsc --noEmit`, `npm test`, `npx expo export --platform ios`, and `npx expo-doctor`. There is no `lint` script, so do not invent one.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies.
 

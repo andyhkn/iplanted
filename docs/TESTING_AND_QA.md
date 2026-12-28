@@ -64,9 +64,9 @@ The count is read from the source. Whether they pass is only known by running
    simulator and cover the logic that protects user data. New logic in those
    folders must come with a test in the same PR.
 2. **Component and state-machine tests (`jest-expo` +
-   `@testing-library/react-native`)** — conditional. Adopt them only if the
-   Phase 1 compatibility check confirms they work with Expo SDK 58, React 19.3
-   and React Native 0.88. If it fails, record the reason here.
+   `@testing-library/react-native`)** — not adopted. The compatibility check
+   passed, but the owner declined the tool; see section 3.3 for the reason and
+   what a future adoption would need.
 3. **End-to-end journeys (Maestro)** — pre-release only. Real builds, real map.
 4. **Visual baselines** — pre-release only. Human review.
 
@@ -123,7 +123,7 @@ These are a shared-machine figure, not a device figure. The bounds are loose on
 purpose: they catch an order-of-magnitude regression, not small drift. Do not
 tighten a bound without human approval.
 
-### 3.3 Component and state-machine tests (conditional) — blocked on a decision
+### 3.3 Component and state-machine tests (conditional) — not adopted
 
 The compatibility trial ran on 28 December 2026 and the answer is "yes, with
 three additions". `npx @expo/agent-cli install jest-expo jest
@@ -147,9 +147,15 @@ The trial was then reverted, and the tool was **not** adopted, for two reasons:
 2. `npx @expo/agent-cli install` put all four packages in `dependencies`, not
    `devDependencies`, so they would be bundled with the app.
 
-A human decision is needed before adoption: relax the audit gate to production
-dependencies only (`npm audit --omit=dev --audit-level=high`), or stay with
-`node --test` plus Maestro for UI coverage. Until then, no component tests exist.
+The owner decided on 28 December 2026 to stay with `node --test` plus Maestro
+for UI coverage, and not to adopt `jest-expo`. The audit gate stays as it is
+(`npm audit --audit-level=high`, every dependency), and the app keeps one test
+runner. `package.json` holds no jest packages, so the install is fully undone.
+
+What that means in practice: the UI is covered by the Maestro journeys once a
+device build exists, and by the manual checks in section 6. A future change may
+reopen this decision, but it needs the same trial, the audit answer and a human
+recorded here first.
 
 If the tool is adopted, cover:
 
@@ -220,8 +226,8 @@ propose a new baseline with a reason, never overwrite one to make a check pass.
 - `npx expo export --platform ios`
 - `npx expo-doctor`
 - `npm audit --audit-level=high`
-- component tests, if adopted under section 3.3. There is no `lint` script in
-  `package.json`; do not invent one.
+- No component tests: the tool was not adopted (section 3.3). There is no
+  `lint` script in `package.json`; do not invent one.
 
 ### Pre-release (device or simulator)
 
@@ -252,8 +258,8 @@ propose a new baseline with a reason, never overwrite one to make a check pass.
   exists (section 3.4) because there is no development build.
 - No component or state-machine coverage: `App.tsx`, `PlantFormModal`,
   `ExploreModal` and `SettingsModal` have no automated tests. The `jest-expo`
-  plus RNTL compatibility check has not been proven yet, so the tool was not
-  adopted.
+  plus RNTL check passed, but the owner chose not to adopt the tool (section
+  3.3), so those screens are covered by Maestro and manual checks only.
 - No Maestro run yet and no visual baselines; `baselines/` does not exist. The
   five flows in `maestro/` are written but unverified.
 - CI exists in `.github/workflows/ci.yml`, but the branch protection rules in

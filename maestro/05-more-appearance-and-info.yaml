@@ -1,0 +1,41 @@
+# More: appearance toggle, Quick guide, FAQs, About and the plant count.
+appId: nz.placeholder.iPlanted
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Quick guide"
+- tapOn: "Get started"
+
+- tapOn: "More"
+- assertVisible: "Appearance"
+- assertVisible: "0 plants saved on this device."
+
+# Appearance: switch to Dark, then back to the system setting.
+- tapOn: "Dark"
+- tapOn: "System"
+
+# Info rows.
+- tapOn: "Quick guide"
+- assertVisible: "Using the map"
+- tapOn: "More"
+- tapOn: "FAQs"
+- assertVisible: "FAQs"
+- tapOn: "More"
+- tapOn: "About"
+- assertVisible: "Your data"
+- assertVisible: "Privacy"
+- tapOn: "More"
+
+# The count wording changes with one saved plant.
+- tapOn: "Close"
+- tapOn: "Add a plant"
+- tapOn:
+    point: "50%,45%"
+- tapOn: "Continue"
+- tapOn: "Category"
+- tapOn: "Fruit"
+- tapOn: "Common name"
+- tapOn: "Apple"
+- tapOn: "Save"
+- tapOn: "More"
+- assertVisible: "1 plant saved on this device."

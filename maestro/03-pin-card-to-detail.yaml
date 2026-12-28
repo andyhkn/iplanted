@@ -1,0 +1,37 @@
+# Pin card first tap, detail sheet second tap, and a map tap clearing the card.
+appId: nz.placeholder.iPlanted
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Quick guide"
+- tapOn: "Get started"
+
+# Seed one plant through the form.
+- tapOn: "Add a plant"
+- tapOn:
+    point: "50%,45%"
+- tapOn: "Continue"
+- tapOn: "Category"
+- tapOn: "Fruit"
+- tapOn: "Common name"
+- tapOn: "Apple"
+- tapOn: "Save"
+
+# First tap on the pin shows the floating card.
+- tapOn:
+    point: "50%,45%"
+- assertVisible: "Open details for Apple"
+
+# Second tap on the same pin opens the detail sheet.
+- tapOn:
+    point: "50%,45%"
+- assertVisible: "Seasonal activities"
+- assertVisible: "Other details"
+- tapOn: "Delete plant"
+- tapOn: "Cancel"
+
+# A tap on empty map clears the selection.
+- tapOn: "Close"
+- tapOn:
+    point: "70%,30%"
+- assertNotVisible: "Open details for Apple"

@@ -112,7 +112,30 @@ Before every submission:
 - [ ] Git tag the released commit (for example `v1.0.0`) and keep the tag as the
       clean baseline before Phase 7 refactoring.
 
-## 6. Data-safety warnings that must survive release
+## 6. Compliance and accessibility audit record (Phase 5)
+
+Checked on 28 December 2026 by reading the source and running the repository
+checks. Nothing here needed a device, and nothing here has been seen on a
+device.
+
+| Item | State | Evidence |
+| --- | --- | --- |
+| No telemetry, analytics or network call in the app | Confirmed | A search of `src/` for `fetch(`, `XMLHttpRequest`, `http://`, `https://`, `analytics`, `Sentry` and `track(` returns no match. The only system contact is `mailto:` in About and the App Store location permission prompt. |
+| About page copy matches behaviour | Confirmed | It says records stay on the device, are not backed up by the developer, and can be exported as CSV. That is what the code does. |
+| `ITSAppUsesNonExemptEncryption` | `false`, set in `app.json` | The app uses no custom encryption. Keep `false`. |
+| Privacy manifest (`PrivacyInfo.xcprivacy`) | Not checked | The manifest is produced by the build from the dependencies. It cannot be inspected until a real build exists. Inspect it at the first Phase 3 or Phase 8 build. |
+| Location permission text | Present and specific | `locationWhenInUsePermission` explains map position and plant placement. The legacy `locationAlwaysPermission` and `locationAlwaysAndWhenInUsePermission` keys are still in `app.json`; they belong to the deferred Phase 3 cleanup. |
+| Precise versus approximate location | Handled in code | Approximate location is accepted; the placement pill shows `Accuracy ~N m` when the system reports it, and the user can move the pin by tapping the map. |
+| Dynamic Type | Handled | `useTextScale()` is used in ten components and the root screen, and layouts stack at accessibility sizes. Not seen on a device at XXL and above. |
+| Colour contrast | Handled by tokens | Text always uses a `colors.text*` token on a `colors.surface*` or `colors.background` token, controls use `colors.onPrimary` on `colors.primary`, and map overlays use the fixed `overlayColors`. No component hardcodes a colour. Not measured with a contrast tool. |
+| Touch targets | Handled | `MIN_TOUCH_TARGET` (44 pt) is used for rows, links, dock actions and header buttons. |
+| Reduce Motion | Handled | `useReduceMotion()` is used by `ModalScreen` and the map. Not seen with Reduce Motion switched on. |
+| VoiceOver over the map | Partly handled | The map has `accessibilityLabel="Orchard map"`, each pin has `getDetailTitle(plant)`, and the floating card is a labelled button. Reading an order of four overlapping pins off a satellite map has not been tried by a person. |
+| `npm audit` | 0 high or critical | 4 moderate advisories, all in `node-forge` under the Expo CLI toolchain, none in app code. `npm audit --audit-level=high` passes. |
+| Airplane Mode run | Not done | Needs a device and a build. |
+| Age rating, icons, splash, App Store screenshots | Not done | Icon and splash assets exist, but splash is not wired to a plugin (deferred Phase 3). Screenshots need a real build. |
+
+## 7. Data-safety warnings that must survive release
 
 - Deleting the app permanently erases every plant and activity record.
 - Changing `ios.bundleIdentifier` creates a separate app with no access to the old

@@ -999,7 +999,7 @@ function OrchardScreen({
         />
       ) : null}
 
-      {ui.kind === 'designPreview' ? (
+      {__DEV__ && ui.kind === 'designPreview' ? (
         <DesignSystemPreview onClose={() => setUi({ kind: 'settings' })} />
       ) : null}
 

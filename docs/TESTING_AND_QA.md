@@ -39,7 +39,7 @@ unique keys and rollback behaviour under test are the same ones the app uses.
 `TZ=Pacific/Auckland` is deliberate. It proves that local calendar dates
 survive the UTC+12 / UTC+13 boundary.
 
-The suite is 90 `test(...)` cases in seven files:
+The suite is 98 `test(...)` cases in nine files:
 
 | File | What it covers |
 | --- | --- |
@@ -50,6 +50,8 @@ The suite is 90 `test(...)` cases in seven files:
 | `tests/exploreFilter.test.cjs` | Explore filter logic and the seasonal truth table |
 | `tests/dates.test.cjs` | local date parsing and formatting across the NZ boundary |
 | `tests/starterRegion.test.cjs` | starter map regions and first camera choice |
+| `tests/migrations.test.cjs` | the non-destructive guard, a populated v4 to v5 upgrade, a failed v5 rollback |
+| `tests/benchmark.test.cjs` | the 1,000-plant timings in section 3.2 |
 
 The count is read from the source. Whether they pass is only known by running
 `npm test`; do not record a pass without that output.
@@ -74,30 +76,52 @@ no owner.
 
 ## 3. Required additions in Phase 4
 
-### 3.1 Non-destructive migration tests (highest priority)
+### 3.1 Non-destructive migration tests (highest priority) — done
 
-Every migration from now on must preserve data. Add to `tests/db.test.cjs`:
+Every migration from now on must preserve data. `tests/migrations.test.cjs`
+holds five cases:
 
-- A populated v4 database that upgrades to v5 with every plant and activity row
-  still present, including optional fields and months.
-- A v5 migration that fails part way, proving the rollback leaves the v4
-  database usable and `PRAGMA user_version` at 4.
-- A guard that fails if a version 5 or later migration contains
-  `DROP TABLE plants` or `DROP TABLE plant_activities`.
+- The shipped schema is version 4, and the last migration matches it.
+- The guard rejects a version 5 or later migration that contains
+  `DROP TABLE plants` or `DROP TABLE plant_activities`, in any letter case and
+  even inside a multi-statement string.
+- The guard still allows the deliberate resets at version 4 and earlier, and it
+  is not fooled by a table copy such as `CREATE TABLE plants_new AS SELECT ...`.
+- A populated v4 database upgrades to v5 with every plant, optional field and
+  activity month intact, and running the same list again changes nothing.
+- A v5 migration that fails part way rolls back: no half-added column, every
+  row still there, `PRAGMA user_version` still 4, and a correct migration still
+  works afterwards.
 
-Until that guard exists, schema version 4 (which drops both tables) is the
-last deliberate reset.
+The guard lives in `src/db/migrations.ts` (`assertNonDestructiveMigrations`) and
+`migrate` runs it before it opens a transaction, so a destructive migration can
+never reach a real database. The test v5 is a local additive `ALTER TABLE`; it is
+not in `MIGRATIONS`, because no v5 exists yet. Schema version 4 stays the last
+deliberate reset.
 
 ### 3.2 Benchmarks at 1,000 plants
 
-Add a benchmark file that records real numbers for: inserting 1,000 plants with
-months for all six activities; `getAllPlants()`; `filterPlants()` and
-`getExploreSpeciesOptions()`; `buildPlantsCsv()` and `parseCsvImport()`.
+`tests/benchmark.test.cjs` records real numbers for: inserting 1,000 plants with
+months for all six activities (`replaceAllPlants`); `getAllPlants()`;
+`filterPlants()` and `getExploreSpeciesOptions()`; `buildPlantsCsv()` and
+`parseCsvImport()`; and one `createPlant` on top of 1,000 rows. It prints the
+timings and asserts a loose upper bound so a large regression fails.
 
-Print the timings and keep the agreed figures in this document. Keep a loose
-upper bound as an assertion so a large regression fails, but do not pretend a
-wall-clock number is precise on a shared CI runner. Record the machine and the
-SDK version with the numbers.
+Measured on 28 December 2026, inside the cloud Linux workspace: Node v24.22.1,
+linux x64, 2 CPUs, Expo SDK 58, `node:sqlite`, in-memory database.
+
+| Step | Time | Bound in the test |
+| --- | --- | --- |
+| `replaceAllPlants`, 1,000 rows plus 6,000 activity months | 503 ms | 30,000 ms |
+| `getAllPlants` | 51 ms | 10,000 ms |
+| `filterPlants`, category plus activity | 1 ms | 5,000 ms |
+| `getExploreSpeciesOptions` | 11 ms | 5,000 ms |
+| `buildPlantsCsv` | 6 ms | 10,000 ms |
+| `parseCsvImport` | 33 ms | 15,000 ms |
+
+These are a shared-machine figure, not a device figure. The bounds are loose on
+purpose: they catch an order-of-magnitude regression, not small drift. Do not
+tighten a bound without human approval.
 
 ### 3.3 Component and state-machine tests (conditional)
 
@@ -125,6 +149,14 @@ results in a table here with device model, iOS version and build number.
 Folder: `maestro/`. Maestro runs against an `expo-dev-client` build, not Expo
 Go, because Expo Go cannot load `expo-maps`, the custom bundle identifier or the
 privacy manifest.
+
+Status: the five flows below are written (`maestro/01-welcome-and-map.yaml`,
+`02-add-edit-adjust-delete.yaml`, `03-pin-card-to-detail.yaml`,
+`04-explore-filter.yaml`, `05-more-appearance-and-info.yaml`) but **not run**.
+They need a development build, and Xcode and an Apple Developer account are not
+set up yet. Their `appId` is the placeholder bundle identifier. `maestro/README.md`
+records how to run them and the rule that a failing flow is fixed in the app, not
+loosened.
 
 Journeys to automate:
 
@@ -188,13 +220,19 @@ propose a new baseline with a reason, never overwrite one to make a check pass.
 
 ## 8. Known gaps and mismatches
 
-- No test proves that a v4-to-v5 migration keeps data: v5 does not exist yet,
-  and versions 2–4 deliberately drop tables.
-- No performance coverage at scale; the largest test uses a handful of rows.
+- No real v5 migration exists yet, so the upgrade test uses a local additive
+  migration. The pattern is proven; the first real v5 must still be reviewed.
+- The 1,000-plant figures are desktop figures. No device rendering benchmark
+  exists (section 3.4) because there is no development build.
 - No component or state-machine coverage: `App.tsx`, `PlantFormModal`,
-  `ExploreModal` and `SettingsModal` have no automated tests.
-- No CI, no Maestro suite and no visual baselines; `maestro/` and `baselines/`
-  do not exist yet.
+  `ExploreModal` and `SettingsModal` have no automated tests. The `jest-expo`
+  plus RNTL compatibility check has not been proven yet, so the tool was not
+  adopted.
+- No Maestro run yet and no visual baselines; `baselines/` does not exist. The
+  five flows in `maestro/` are written but unverified.
+- CI exists in `.github/workflows/ci.yml`, but the branch protection rules in
+  `docs/ENGINEERING_STANDARDS.md` must be switched on in GitHub settings by a
+  repository owner; a file cannot do it.
 - No lint step and no coverage report, on purpose: coverage percentage is not a
   gate, data-safety tests are.
 - `npm test` only picks up `tests/*.test.cjs`. A test in a subfolder will not

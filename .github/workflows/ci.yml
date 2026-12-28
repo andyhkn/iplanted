@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# One run per branch: a new push cancels the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: TypeScript, tests, bundle, doctor, audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          # node:sqlite, used by the test suite, needs Node 22 or later.
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: TypeScript
+        run: npx tsc --noEmit
+
+      - name: Tests
+        run: npm test
+
+      - name: Export the iOS bundle
+        run: npx expo export --platform ios
+
+      - name: Expo Doctor
+        run: npx expo-doctor
+
+      - name: Audit for high and critical advisories
+        run: npm audit --audit-level=high
+
+  # Maestro journeys and screenshot baselines are a pre-release gate, not a
+  # per-commit gate. They need a signed iOS build, so they stay manual for now.
+  # See docs/TESTING_AND_QA.md section 6 and docs/APP_STORE_RELEASE.md.

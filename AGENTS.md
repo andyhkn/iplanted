@@ -21,6 +21,8 @@ Expo ships breaking changes every SDK release. APIs you remember are likely rena
 
 - `src/` is the whole app. `docs/`, `tests/`, `maestro/`, `baselines/`, `assets/` and `scripts/` sit beside it at the top level, outside `src/`.
 - `scripts/pack-context.sh` packs `src/`, `tests/`, `docs/` and the config files into `build/context-pack.txt` for a whole-codebase review. `build/` is ignored by Git.
+- `maestro/` holds the end-to-end journeys. They need an `expo-dev-client` build, so they are written but not yet run; see `maestro/README.md`.
+- `.github/workflows/ci.yml` runs the four checks plus `npm audit --audit-level=high` on every pull request.
 
 ## Standards documents
 
@@ -47,7 +49,7 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library, run `npx @expo/agent-cli status` to learn whether the app is compatible with Expo Go or needs a development build.
 - Install packages with `npx @expo/agent-cli install <package>`, never with npm, yarn, pnpm, or bun add. It resolves SDK-compatible versions. This also applies to commands quoted in `README.md`.
-- Schema changes from version 5 onward must preserve user data. `src/db/migrations.ts` currently resets the test tables on purpose in v2 to v4, which is only acceptable while the data is Expo Go test data.
+- Schema changes from version 5 onward must preserve user data. `src/db/migrations.ts` currently resets the test tables on purpose in v2 to v4, which is only acceptable while the data is Expo Go test data. `assertNonDestructiveMigrations` throws if a later migration drops `plants` or `plant_activities`; keep it, and keep the tests in `tests/migrations.test.cjs` green.
 - Before you declare a task done, run the checks this repo actually has: `npx tsc --noEmit`, `npm test`, `npx expo export --platform ios`, and `npx expo-doctor`. There is no `lint` script, so do not invent one.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies.
 

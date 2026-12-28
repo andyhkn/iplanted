@@ -1,0 +1,19 @@
+# Welcome, Quick guide, and the empty map.
+appId: nz.placeholder.iPlanted
+---
+- launchApp:
+    clearState: true
+
+# First launch shows the Quick guide before the map.
+- assertVisible: "Quick guide"
+- assertVisible: "Using the map"
+- tapOn: "Get started"
+
+# The map and its three dock actions.
+- assertVisible: "Orchard map"
+- assertVisible: "Add a plant"
+- assertVisible: "Explore plants"
+- assertVisible: "More"
+
+# An empty orchard says so.
+- assertVisible: "No plants yet — tap Add to place your first plant"

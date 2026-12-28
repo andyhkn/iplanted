@@ -197,6 +197,39 @@ export interface Migration {
   statements: string[];
 }
 
+/**
+ * Version 4 is the last deliberate reset. Versions 5 and later must preserve
+ * saved orchard records, so a migration for those versions may never drop the
+ * plant tables.
+ */
+export const LAST_RESET_VERSION = 4;
+
+const DESTRUCTIVE_STATEMENT =
+  /\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:plants|plant_activities)\b/i;
+
+/**
+ * Throw when a migration from version 5 onward would drop the user tables.
+ * `migrate` runs this before it opens a transaction, so a destructive
+ * migration can never reach a real database.
+ */
+export function assertNonDestructiveMigrations(
+  migrations: readonly Migration[],
+): void {
+  for (const migration of migrations) {
+    if (migration.version <= LAST_RESET_VERSION) {
+      continue;
+    }
+    for (const statement of migration.statements) {
+      if (DESTRUCTIVE_STATEMENT.test(statement)) {
+        throw new Error(
+          `Migration ${migration.version} drops a plant table. ` +
+            `Versions after ${LAST_RESET_VERSION} must preserve user data.`,
+        );
+      }
+    }
+  }
+}
+
 export const MIGRATIONS: readonly Migration[] = [
   {
     version: 1,
@@ -248,10 +281,15 @@ export async function getSchemaVersion(db: AppDatabase): Promise<number> {
  * Run each pending migration and its version bump in one transaction.
  * Running this again on an up-to-date database does nothing.
  */
-export async function migrate(db: AppDatabase): Promise<void> {
+export async function migrate(
+  db: AppDatabase,
+  migrations: readonly Migration[] = MIGRATIONS,
+): Promise<void> {
+  assertNonDestructiveMigrations(migrations);
+
   let current = await getSchemaVersion(db);
 
-  for (const migration of MIGRATIONS) {
+  for (const migration of migrations) {
     if (migration.version <= current) {
       continue;
     }

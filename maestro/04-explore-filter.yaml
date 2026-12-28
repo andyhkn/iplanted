@@ -1,0 +1,31 @@
+# Explore filtering: category, common name, month and activities.
+appId: nz.placeholder.iPlanted
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Quick guide"
+- tapOn: "Get started"
+
+- tapOn: "Explore plants"
+- assertVisible: "Explore"
+- assertVisible: "Find plants"
+
+# Category filter.
+- tapOn: "Category"
+- tapOn: "Fruit"
+
+# Common name filter.
+- tapOn: "Common name"
+- tapOn: "Apple"
+
+# Seasonal activities.
+- assertVisible: "Seasonal activities"
+- tapOn: "Harvest"
+
+# Apply and confirm the filter pill shows the summary.
+- tapOn: "Show plants"
+- assertVisible: "Clear filters"
+
+# Clearing the filter returns to the unfiltered map.
+- tapOn: "Clear filters"
+- assertNotVisible: "Clear filters"

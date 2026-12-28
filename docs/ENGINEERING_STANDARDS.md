@@ -137,7 +137,11 @@ network call that carries user data.
     plant id.
   - Keep `migrate()` idempotent: running it on an up-to-date database must do
     nothing.
-- A schema change must ship with tests in `tests/db.test.cjs`:
+- `migrate()` calls `assertNonDestructiveMigrations` before it opens a
+  transaction. That guard throws if any migration after version 4 drops
+  `plants` or `plant_activities`, so a destructive migration cannot reach a
+  device. Do not remove it or weaken its pattern.
+- A schema change must ship with tests in `tests/migrations.test.cjs`:
   - a populated v4 database upgraded to the new version with zero data loss
     (row count, ids and field values compared before and after);
   - a deliberately failing migration that rolls back, leaving the database at
@@ -184,6 +188,30 @@ network call that carries user data.
 - Read the Expo docs for the SDK in use before writing SDK code
   (`npx @expo/agent-cli docs:search <query>`). Do not rely on memory of older
   SDK behaviour.
+
+## 8. Continuous integration and branch protection
+
+`.github/workflows/ci.yml` runs on every pull request and on every push to
+`main`. It installs from the lockfile with `npm ci` on Node 24 (the version
+`node:sqlite` needs) and runs `npx tsc --noEmit`, `npm test`,
+`npx expo export --platform ios`, `npx expo-doctor` and
+`npm audit --audit-level=high`. A red run blocks a merge.
+
+Maestro journeys, screenshot baselines and device benchmarks are deliberately
+not in this workflow. They need a signed iOS build and run before a TestFlight
+build instead. See `docs/TESTING_AND_QA.md` section 6.
+
+Branch protection on `main` must be switched on in the GitHub settings by a
+repository owner. A file cannot do it. The agreed rules:
+
+- Require a pull request before merging; no direct pushes to `main`.
+- Require the CI `checks` job to pass before merging.
+- Required approvals: 1. The owner reviews changes to `docs/`, `tests/`,
+  `src/db/migrations.ts`, `app.json`, `maestro/` and `baselines/` by hand.
+- Dismiss stale approvals when new commits are pushed.
+- Require branches to be up to date before merging.
+- Do not allow bypass, not even for administrators, once real orchard data
+exists.
 
 ## Related documents
 

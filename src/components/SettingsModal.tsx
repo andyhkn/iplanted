@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -27,6 +28,12 @@ import ListRow from './ui/ListRow';
 import ModalHeader from './ui/ModalHeader';
 import ModalScreen from './ui/ModalScreen';
 import SectionHeader from './ui/SectionHeader';
+import {
+  INFO_PAGES,
+  InfoPageContent,
+  getInfoPage,
+  type InfoPageKey,
+} from './InfoPages';
 
 export interface SettingsModalProps {
   plantCount: number;
@@ -85,7 +92,22 @@ export default function SettingsModal(props: SettingsModalProps) {
   const insets = useSafeAreaInsets();
   const { colors, overlay, preference, setPreference } = useTheme();
   const { isAccessibilityText } = useTextScale();
+  // A help page opens inside this modal, never as a second modal.
+  const [infoPage, setInfoPage] = useState<InfoPageKey | null>(null);
   const busy = isExporting || isImporting;
+
+  const openInfoPage = infoPage === null ? null : getInfoPage(infoPage);
+  if (openInfoPage !== null) {
+    return (
+      <ModalScreen onRequestClose={onClose} topSpacing={spacing[8]}>
+        <ModalHeader
+          title={openInfoPage.rowLabel}
+          onBack={() => setInfoPage(null)}
+        />
+        <InfoPageContent page={openInfoPage} />
+      </ModalScreen>
+    );
+  }
 
   function chooseAppearance(next: AppearancePreference) {
     tapHaptic();
@@ -231,30 +253,29 @@ export default function SettingsModal(props: SettingsModalProps) {
 
         <SectionHeader title="Information" style={styles.sectionTitle} />
         <Card>
-          <View style={styles.infoGroup}>
-            <Text style={[styles.infoHeading, { color: colors.textPrimary }]}>
-              Help
-            </Text>
-            <Text style={[styles.infoText, { color: colors.textSecondary }]}>
-              Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do
-              eiusmod tempor incididunt ut labore et dolore magna aliqua.
-            </Text>
-          </View>
-          <View
-            style={[
-              styles.infoDivider,
-              { backgroundColor: colors.borderHairline },
-            ]}
-          />
-          <View style={styles.infoGroup}>
-            <Text style={[styles.infoHeading, { color: colors.textPrimary }]}>
-              About
-            </Text>
-            <Text style={[styles.infoText, { color: colors.textSecondary }]}>
-              Lorem ipsum dolor sit amet, consectetur adipiscing elit. Ut enim ad
-              minim veniam, quis nostrud exercitation ullamco laboris.
-            </Text>
-          </View>
+          {INFO_PAGES.map((page, index) => (
+            <ListRow
+              key={page.key}
+              last={index === INFO_PAGES.length - 1}
+              accessibilityLabel={`Open ${page.rowLabel}`}
+              onPress={() => setInfoPage(page.key)}
+            >
+              <IconWell name={page.icon} />
+              <View style={styles.rowText}>
+                <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
+                  {page.rowLabel}
+                </Text>
+              </View>
+              <SymbolView
+                name="chevron.right"
+                size={14}
+                weight="semibold"
+                tintColor={colors.textMuted}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
+            </ListRow>
+          ))}
         </Card>
 
         {__DEV__ && onOpenDesignPreview !== undefined ? (
@@ -360,20 +381,5 @@ const styles = StyleSheet.create({
     ...typography.footnote,
     marginTop: spacing[8],
     marginLeft: spacing[4],
-  },
-  infoGroup: {
-    paddingHorizontal: spacing[16],
-    paddingVertical: spacing[16],
-    gap: spacing[4],
-  },
-  infoHeading: {
-    ...typography.subheadStrong,
-  },
-  infoText: {
-    ...typography.footnote,
-  },
-  infoDivider: {
-    height: StyleSheet.hairlineWidth,
-    marginHorizontal: spacing[16],
   },
 });

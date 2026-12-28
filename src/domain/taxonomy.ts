@@ -62,9 +62,20 @@ export function getPreferredSpeciesLabel(value: string): string | null {
   return matches[0] ?? null;
 }
 
-export function isValidCategory(value: string): boolean {
+/** The bundled spelling of a category value, or null when it is not bundled. */
+export function getCanonicalCategory(value: string): string | null {
   const key = normalize(value);
-  return CATEGORY_ENTRIES.some((category) => normalize(category.name) === key);
+  if (!key) {
+    return null;
+  }
+  const entry = CATEGORY_ENTRIES.find(
+    (category) => normalize(category.name) === key,
+  );
+  return entry ? entry.name : null;
+}
+
+export function isValidCategory(value: string): boolean {
+  return getCanonicalCategory(value) !== null;
 }
 
 /** Kept for older call sites. */

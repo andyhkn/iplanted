@@ -190,12 +190,44 @@ test('the header must be the exact 22 columns', () => {
   assert.equal(parseCsvImport('hello world').ok, false);
 });
 
-test('bad categories and species mismatches give friendly messages', () => {
-  const badCategory = parseCsvImport(
-    csvWith([makeRow({ category: 'Fruit tree' })]),
+test('messy categories are repaired without losing a custom name', () => {
+  // Unknown category, bundled species: the species' real category wins.
+  const treeApple = parseCsvImport(
+    csvWith([makeRow({ category: 'Tree', species_common: 'Apple' })]),
   );
-  assert.equal(badCategory.ok, false);
-  assert.equal(badCategory.message, 'Some plants have an unrecognised category.');
+  assert.equal(treeApple.ok, true, treeApple.ok ? '' : treeApple.message);
+  assert.equal(treeApple.plants[0].category, 'Fruit');
+
+  // Unknown category, custom species: Other, and the name is kept as typed.
+  const herbYuzu = parseCsvImport(
+    csvWith([makeRow({ category: 'Herb', species_common: 'Yuzu' })]),
+  );
+  assert.equal(herbYuzu.ok, true, herbYuzu.ok ? '' : herbYuzu.message);
+  assert.equal(herbYuzu.plants[0].category, 'Other');
+  assert.equal(herbYuzu.plants[0].species_common, 'Yuzu');
+
+  // Empty category, custom name only: the plant lands under Other.
+  const nameOnly = parseCsvImport(
+    csvWith([makeRow({ category: '', species_common: '', variety: 'Seedling 3' })]),
+  );
+  assert.equal(nameOnly.ok, true, nameOnly.ok ? '' : nameOnly.message);
+  assert.equal(nameOnly.plants[0].category, 'Other');
+  assert.equal(nameOnly.plants[0].variety, 'Seedling 3');
+
+  // A known category takes the bundled spelling, whatever the file says.
+  const lower = parseCsvImport(
+    csvWith([makeRow({ category: 'fruit', species_common: 'Apple' })]),
+  );
+  assert.equal(lower.ok, true, lower.ok ? '' : lower.message);
+  assert.equal(lower.plants[0].category, 'Fruit');
+
+  // A known category with a custom species keeps both as typed.
+  const custom = parseCsvImport(
+    csvWith([makeRow({ category: 'Fruit', species_common: 'Plumcot' })]),
+  );
+  assert.equal(custom.ok, true, custom.ok ? '' : custom.message);
+  assert.equal(custom.plants[0].species_common, 'Plumcot');
+  assert.equal(custom.plants[0].category, 'Fruit');
 
   const mismatch = parseCsvImport(
     csvWith([makeRow({ category: 'Nut', species_common: 'Apple' })]),

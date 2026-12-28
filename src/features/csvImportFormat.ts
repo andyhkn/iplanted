@@ -6,8 +6,8 @@ import {
 } from '../domain/pollination';
 import {
   findCategoryForSpecies,
+  getCanonicalCategory,
   isSpeciesConsistentWithCategory,
-  isValidCategory,
 } from '../domain/taxonomy';
 import { isValidLocalDate, todayLocalDate } from '../utils/dates';
 import { CSV_COLUMNS, MONTH_COLUMNS, PLANT_COLUMNS } from './csvFormat';
@@ -38,7 +38,6 @@ const MESSAGES = {
   tooManyRows: 'This file has too many rows to import.',
   id: 'Some plants have no ID, or two plants share the same ID.',
   identification: 'Some plants have no category, common name or variety.',
-  category: 'Some plants have an unrecognised category.',
   species: "Some species don't match their selected category.",
   plantedDate: 'Some planted dates are not real calendar dates.',
   plantedDateFuture: 'Some planted dates are in the future.',
@@ -212,6 +211,29 @@ function columnIndex(column: string): number {
 }
 
 /**
+ * Repair a messy category from an imported file. The database only accepts
+ * Fruit, Nut, Berries, Other or no category at all.
+ *
+ * - A known category keeps its bundled spelling, so an Apple under Nut is
+ *   still reported as a mismatch.
+ * - An unknown or empty category becomes the species' real category when the
+ *   species is bundled ("Tree" + Apple becomes Fruit).
+ * - Anything else becomes Other ("Herb" + Yuzu becomes Other).
+ *
+ * A custom species name is never replaced. It stays exactly as typed.
+ */
+export function resolveImportedCategory(
+  category: string | null,
+  speciesCommon: string | null,
+): string | null {
+  const chosen = category === null ? null : getCanonicalCategory(category);
+  if (chosen !== null) {
+    return chosen;
+  }
+  return findCategoryForSpecies(speciesCommon ?? '') ?? 'Other';
+}
+
+/**
  * Read and fully validate an iPlanted CSV v3 file. Nothing is written to the
  * database here. Every row must pass before any plant is returned.
  */
@@ -325,17 +347,15 @@ export function parseCsvImport(
       );
     }
 
-    if (category !== null && !isValidCategory(category)) {
-      addMessage(collector, MESSAGES.category);
-      addRowHint(collector, rowNumber, `"${category}" is not a known category.`);
-    } else if (!isSpeciesConsistentWithCategory(category, speciesCommon)) {
+    const importedCategory = resolveImportedCategory(category, speciesCommon);
+    if (!isSpeciesConsistentWithCategory(importedCategory, speciesCommon)) {
       addMessage(collector, MESSAGES.species);
       addRowHint(
         collector,
         rowNumber,
         `${speciesCommon} belongs under ${
           findCategoryForSpecies(speciesCommon ?? '') ?? 'another category'
-        }, not ${category}.`,
+        }, not ${importedCategory}.`,
       );
     }
 
@@ -472,7 +492,7 @@ export function parseCsvImport(
 
     plants.push({
       id,
-      category,
+      category: importedCategory,
       species_common: speciesCommon,
       variety,
       planted_date: plantedDate,

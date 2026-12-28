@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Appearance, useColorScheme } from 'react-native';
+import { Appearance } from 'react-native';
 
 import {
   loadAppearancePreference,
@@ -72,7 +72,7 @@ function noopSetPreference() {
 }
 
 const ThemeContext = createContext<Theme>(
-  buildTheme('light', 'system', noopSetPreference),
+  buildTheme('light', 'light', noopSetPreference),
 );
 
 export interface ThemeProviderProps {
@@ -85,9 +85,8 @@ export function ThemeProvider({
   children,
   colorSchemeOverride,
 }: ThemeProviderProps) {
-  const system = useColorScheme();
   const [preference, setPreferenceState] =
-    useState<AppearancePreference>('system');
+    useState<AppearancePreference>('light');
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -109,10 +108,8 @@ export function ThemeProvider({
     void saveAppearancePreference(next);
   }, []);
 
-  const systemScheme: ColorScheme = system === 'dark' ? 'dark' : 'light';
-  const scheme: ColorScheme =
-    colorSchemeOverride ??
-    (preference === 'system' ? systemScheme : preference);
+  // Light or dark, chosen in the app. The phone setting is not followed.
+  const scheme: ColorScheme = colorSchemeOverride ?? preference;
 
   // Keep native UI (alerts, keyboards) in step with the saved choice. Skipped
   // while a preview forces its own scheme, so the preview never saves a mode.
@@ -121,9 +118,7 @@ export function ThemeProvider({
       return;
     }
     try {
-      Appearance.setColorScheme(
-        preference === 'system' ? 'auto' : preference,
-      );
+      Appearance.setColorScheme(preference);
     } catch {
       // Older builds without the override still follow our own tokens.
     }

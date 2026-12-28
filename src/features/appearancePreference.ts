@@ -1,28 +1,32 @@
 import Storage from 'expo-sqlite/kv-store';
 
 /**
- * Light / dark / system appearance preference.
+ * Light / dark appearance preference.
  *
  * Stored in the key-value store that ships inside `expo-sqlite`, so the app
  * needs no extra native module and no schema change to the orchard database.
  */
-export type AppearancePreference = 'system' | 'light' | 'dark';
+export type AppearancePreference = 'light' | 'dark';
 
 const STORAGE_KEY = 'iplanted.appearancePreference';
 
-function isAppearancePreference(
-  value: unknown,
-): value is AppearancePreference {
-  return value === 'system' || value === 'light' || value === 'dark';
-}
-
-/** Reads the saved preference. Missing, corrupt or failing reads mean System. */
+/**
+ * Reads the saved preference. An old "System" choice, or a missing, corrupt
+ * or failing read, means Light.
+ */
 export async function loadAppearancePreference(): Promise<AppearancePreference> {
   try {
     const saved = await Storage.getItem(STORAGE_KEY);
-    return isAppearancePreference(saved) ? saved : 'system';
+    if (saved === 'dark') {
+      return 'dark';
+    }
+    if (saved === 'system') {
+      // Light and dark only now, so an old "System" choice settles on Light.
+      void saveAppearancePreference('light');
+    }
+    return 'light';
   } catch {
-    return 'system';
+    return 'light';
   }
 }
 

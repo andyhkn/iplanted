@@ -28,12 +28,9 @@ import ListRow from './ui/ListRow';
 import ModalHeader from './ui/ModalHeader';
 import ModalScreen from './ui/ModalScreen';
 import SectionHeader from './ui/SectionHeader';
-import {
-  INFO_PAGES,
-  InfoPageContent,
-  getInfoPage,
-  type InfoPageKey,
-} from './InfoPages';
+import AboutView from './AboutView';
+import FaqsView from './FaqsView';
+import QuickGuideView from './QuickGuideView';
 
 export interface SettingsModalProps {
   plantCount: number;
@@ -47,9 +44,20 @@ export interface SettingsModalProps {
 }
 
 const APPEARANCE_OPTIONS: { key: AppearancePreference; label: string }[] = [
-  { key: 'system', label: 'System' },
   { key: 'light', label: 'Light' },
   { key: 'dark', label: 'Dark' },
+];
+
+type Subview = 'menu' | 'quickGuide' | 'about' | 'faqs';
+
+const INFO_ROWS: {
+  subview: Exclude<Subview, 'menu'>;
+  label: string;
+  icon: SymbolViewProps['name'];
+}[] = [
+  { subview: 'quickGuide', label: 'Quick guide', icon: 'book' },
+  { subview: 'about', label: 'About iPlanted', icon: 'info.circle' },
+  { subview: 'faqs', label: 'FAQs', icon: 'questionmark.circle' },
 ];
 
 /** A light tap on iOS only. Haptics must never break a press. */
@@ -93,18 +101,20 @@ export default function SettingsModal(props: SettingsModalProps) {
   const { colors, overlay, preference, setPreference } = useTheme();
   const { isAccessibilityText } = useTextScale();
   // A help page opens inside this modal, never as a second modal.
-  const [infoPage, setInfoPage] = useState<InfoPageKey | null>(null);
+  const [subview, setSubview] = useState<Subview>('menu');
   const busy = isExporting || isImporting;
+  const backToMenu = () => setSubview('menu');
 
-  const openInfoPage = infoPage === null ? null : getInfoPage(infoPage);
-  if (openInfoPage !== null) {
+  if (subview !== 'menu') {
     return (
-      <ModalScreen onRequestClose={onClose} topSpacing={spacing[8]}>
-        <ModalHeader
-          title={openInfoPage.rowLabel}
-          onBack={() => setInfoPage(null)}
-        />
-        <InfoPageContent page={openInfoPage} />
+      <ModalScreen onRequestClose={backToMenu} topSpacing={spacing[8]}>
+        {subview === 'quickGuide' ? (
+          <QuickGuideView mode="review" onDone={backToMenu} />
+        ) : subview === 'about' ? (
+          <AboutView onBack={backToMenu} />
+        ) : (
+          <FaqsView onBack={backToMenu} />
+        )}
       </ModalScreen>
     );
   }
@@ -251,19 +261,19 @@ export default function SettingsModal(props: SettingsModalProps) {
           </View>
         </Card>
 
-        <SectionHeader title="Information" style={styles.sectionTitle} />
+        <SectionHeader title="Info" style={styles.sectionTitle} />
         <Card>
-          {INFO_PAGES.map((page, index) => (
+          {INFO_ROWS.map((row, index) => (
             <ListRow
-              key={page.key}
-              last={index === INFO_PAGES.length - 1}
-              accessibilityLabel={`Open ${page.rowLabel}`}
-              onPress={() => setInfoPage(page.key)}
+              key={row.subview}
+              last={index === INFO_ROWS.length - 1}
+              accessibilityLabel={`Open ${row.label}`}
+              onPress={() => setSubview(row.subview)}
             >
-              <IconWell name={page.icon} />
+              <IconWell name={row.icon} />
               <View style={styles.rowText}>
                 <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
-                  {page.rowLabel}
+                  {row.label}
                 </Text>
               </View>
               <SymbolView

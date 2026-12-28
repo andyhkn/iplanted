@@ -51,6 +51,8 @@ npx expo-doctor
 
 `npm test` compiles the pure modules, then runs Node's built-in test runner against real SQLite through a small adapter over `node:sqlite`.
 
+The repo standards live in [`docs/ENGINEERING_STANDARDS.md`](docs/ENGINEERING_STANDARDS.md), [`docs/TESTING_AND_QA.md`](docs/TESTING_AND_QA.md) and [`docs/APP_STORE_RELEASE.md`](docs/APP_STORE_RELEASE.md). All app source lives under `src/`; `docs/`, `tests/`, `assets/` and `scripts/` sit beside it. Run `./scripts/pack-context.sh` to pack the codebase into one file for review.
+
 ## Known limitations
 
 - Expo Go needs a connection to the development computer during the preview.
@@ -94,7 +96,7 @@ Do **not** run these steps during the Expo Go preview. Run them only when the pa
 1. Replace `"nz.placeholder.iPlanted"` in `app.json` with the permanent `ios.bundleIdentifier`. Never change it again once real records exist.
 2. Swap the map package. Keep the same `OrchardMapProps` / `OrchardMapHandle` contract and rewrite only `src/components/iPlanted.tsx`:
    - `npm uninstall react-native-maps`
-   - `npx expo install expo-maps`
+   - `npx @expo/agent-cli install expo-maps`
    - Use `AppleMaps.View` with `AppleMapsMapType.HYBRID`, `pointsOfInterest: { including: [] }`, `selectionEnabled: false`, `myLocationButtonEnabled: false`, and `isMyLocationEnabled` only after permission is granted.
    - Set the initial camera once after the SQLite load. Implement `centerOn` with `mapRef.current?.setCameraPosition(...)`. Duration is not supported on iOS.
 3. Add `eas.json` with `development` (development client, internal), `preview` (internal standalone Release for orchard and offline tests) and an optional `production` profile.

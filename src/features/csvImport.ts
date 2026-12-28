@@ -1,4 +1,5 @@
 import * as DocumentPicker from 'expo-document-picker';
+import * as Crypto from 'expo-crypto';
 import { File } from 'expo-file-system';
 
 import type { PlantRecord } from '../domain/plant';
@@ -58,7 +59,7 @@ export async function pickImportCsv(): Promise<ImportPickOutcome> {
     return { kind: 'invalid', message: UNREADABLE, hints: [] };
   }
 
-  const parsed = parseCsvImport(text);
+  const parsed = parseCsvImport(text, new Date(), () => Crypto.randomUUID());
   if (!parsed.ok) {
     return { kind: 'invalid', message: parsed.message, hints: parsed.hints };
   }

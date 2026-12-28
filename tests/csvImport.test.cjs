@@ -152,11 +152,17 @@ test('export, parse, save and export again gives the same file', async () => {
   assert.equal(parsed.plants[1].rootstock, null);
   assert.deepEqual(parsed.plants[0].activities.harvest, [3, 4]);
 
+  // An import writes fresh ids and fresh saved times, so compare the saved
+  // rows in id order instead of the original text.
   const { db, repository } = await openRepository();
   await repository.replaceAllPlants(parsed.plants);
   const loaded = await repository.getAllPlants();
   assert.equal(loaded.length, 3);
-  assert.equal(buildPlantsCsv(loaded), first);
+  const byId = (left, right) => left.id.localeCompare(right.id);
+  assert.equal(
+    buildPlantsCsv([...loaded].sort(byId)),
+    buildPlantsCsv([...parsed.plants].sort(byId)),
+  );
   await db.closeAsync();
 });
 
@@ -253,18 +259,35 @@ test('invalid months are rejected in every possible way', () => {
   assert.deepEqual(good.plants[0].activities.harvest, [9, 10, 11]);
 });
 
-test('duplicate and empty ids are rejected', () => {
-  const duplicate = parseCsvImport(
-    csvWith([makeRow({ id: 'same' }), makeRow({ id: 'same' })]),
+test('every import gets a fresh id and a fresh saved time', () => {
+  const now = new Date('2026-12-24T01:02:03.000Z');
+  const result = parseCsvImport(
+    csvWith([
+      makeRow({ id: '', created_at: '', updated_at: '' }),
+      makeRow({ id: 'same' }),
+      makeRow({ id: 'same' }),
+    ]),
+    now,
   );
-  assert.equal(duplicate.ok, false);
-  assert.equal(
-    duplicate.message,
-    'Some plants have no ID, or two plants share the same ID.',
-  );
+  assert.equal(result.ok, true, result.ok ? '' : result.message);
+  const ids = result.plants.map((plant) => plant.id);
+  assert.equal(new Set(ids).size, 3);
+  for (const plant of result.plants) {
+    assert.equal(plant.created_at, '2026-12-24T01:02:03.000Z');
+    assert.equal(plant.updated_at, '2026-12-24T01:02:03.000Z');
+  }
 
-  const empty = parseCsvImport(csvWith([makeRow({ id: '   ' })]));
-  assert.equal(empty.ok, false);
+  const blanks = parseCsvImport(csvWith([makeRow({ id: '   ' })]));
+  assert.equal(blanks.ok, true);
+  assert.ok(blanks.plants[0].id.length > 0);
+
+  const supplied = parseCsvImport(
+    csvWith([makeRow({ id: '' })]),
+    undefined,
+    () => 'fixed-id',
+  );
+  assert.equal(supplied.ok, true);
+  assert.equal(supplied.plants[0].id, 'fixed-id');
 });
 
 test('positions, sources and accuracy are validated', () => {
@@ -284,12 +307,18 @@ test('positions, sources and accuracy are validated', () => {
     parseCsvImport(csvWith([makeRow({ location_source: 'other' })])).message,
     "Some plants don't say whether the position came from GPS or a tap.",
   );
-  assert.equal(
-    parseCsvImport(
-      csvWith([makeRow({ location_source: 'manual', accuracy_m: '5' })]),
-    ).message,
-    'Some GPS accuracy values are not valid.',
+  // A tapped position has no GPS accuracy, so that cell is ignored.
+  const tappedWithAccuracy = parseCsvImport(
+    csvWith([makeRow({ location_source: 'manual', accuracy_m: '5' })]),
   );
+  assert.equal(tappedWithAccuracy.ok, true);
+  assert.equal(tappedWithAccuracy.plants[0].accuracy_m, null);
+
+  // An empty source means a tapped position.
+  const noSource = parseCsvImport(csvWith([makeRow({ location_source: '' })]));
+  assert.equal(noSource.ok, true);
+  assert.equal(noSource.plants[0].location_source, 'manual');
+  assert.equal(noSource.plants[0].accuracy_m, null);
   assert.equal(
     parseCsvImport(
       csvWith([makeRow({ location_source: 'gps', accuracy_m: '-2' })]),
@@ -347,14 +376,11 @@ test('dates, identification fields and timestamps are validated', () => {
   );
   assert.equal(pastImport.ok, true);
   assert.equal(pastImport.plants[0].planted_date, '2025-04-02');
-  assert.equal(
-    parseCsvImport(csvWith([makeRow({ created_at: '' })])).message,
-    'Some saved dates are missing or not valid times.',
+  // Saved times in the file are ignored: the import writes its own.
+  const noTimes = parseCsvImport(
+    csvWith([makeRow({ created_at: '', updated_at: 'yesterday' })]),
   );
-  assert.equal(
-    parseCsvImport(csvWith([makeRow({ updated_at: 'yesterday' })])).message,
-    'Some saved dates are missing or not valid times.',
-  );
+  assert.equal(noTimes.ok, true, noTimes.ok ? '' : noTimes.message);
 
   const custom = parseCsvImport(
     csvWith([makeRow({ category: 'Nut', species_common: 'Plumcot' })]),
@@ -444,7 +470,11 @@ test('pollination fields survive a full round trip', async () => {
   const { db, repository } = await openRepository();
   await repository.replaceAllPlants(parsed.plants);
   const loaded = await repository.getAllPlants();
-  assert.equal(buildPlantsCsv(loaded), csv);
+  const byId = (left, right) => left.id.localeCompare(right.id);
+  assert.equal(
+    buildPlantsCsv([...loaded].sort(byId)),
+    buildPlantsCsv([...parsed.plants].sort(byId)),
+  );
   await db.closeAsync();
 });
 

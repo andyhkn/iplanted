@@ -36,7 +36,6 @@ const MESSAGES = {
   notIplanted: "This file doesn't appear to be an iPlanted CSV file.",
   tooLarge: 'This file is too large to import.',
   tooManyRows: 'This file has too many rows to import.',
-  id: 'Some plants have no ID, or two plants share the same ID.',
   identification: 'Some plants have no category, common name or variety.',
   species: "Some species don't match their selected category.",
   plantedDate: 'Some planted dates are not real calendar dates.',
@@ -44,7 +43,6 @@ const MESSAGES = {
   position: 'Some map positions are outside the allowed range.',
   source: "Some plants don't say whether the position came from GPS or a tap.",
   accuracy: 'Some GPS accuracy values are not valid.',
-  timestamp: 'Some saved dates are missing or not valid times.',
   months: "Some activity months aren't valid.",
   pollinationType: 'Some pollination types are not on the list.',
   pollinationOther:
@@ -155,8 +153,6 @@ function readText(value: string): string | null {
 }
 
 const NUMBER_PATTERN = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
-const ISO_PATTERN =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;
 
 /** Returns null for an empty cell and NaN for something that is not a number. */
 function readNumber(value: string): number | null {
@@ -234,12 +230,17 @@ export function resolveImportedCategory(
 }
 
 /**
- * Read and fully validate an iPlanted CSV v3 file. Nothing is written to the
+ * Read and fully validate an iPlanted CSV file. Nothing is written to the
  * database here. Every row must pass before any plant is returned.
+ *
+ * Every imported plant gets a new id and a new saved time, so a hand-edited
+ * file needs no ids or timestamps at all. `newId` lets the app supply its own
+ * generator (Crypto.randomUUID).
  */
 export function parseCsvImport(
   text: string,
   now: Date = new Date(),
+  newId?: () => string,
 ): CsvImportResult {
   if (typeof text !== 'string' || text.trim().length === 0) {
     return fail(MESSAGES.unreadable);
@@ -287,11 +288,15 @@ export function parseCsvImport(
 
   const collector: Collector = { messages: [], rowHints: [] };
   const plants: PlantRecord[] = [];
-  const seenIds = new Map<string, number>();
   let activityCount = 0;
 
+  // One saved time for the whole file: the import is one action.
+  const importedAt = now.toISOString();
+  let idCount = 0;
+  const makeId =
+    newId ?? (() => `import-${now.getTime().toString(36)}-${(idCount += 1)}`);
+
   const indexOf = {
-    id: columnIndex('id'),
     category: columnIndex('category'),
     species: columnIndex('species_common'),
     variety: columnIndex('variety'),
@@ -305,8 +310,6 @@ export function parseCsvImport(
     pollinationTypeOther: columnIndex('pollination_type_other'),
     pollinationGroup: columnIndex('pollination_group'),
     notes: columnIndex('notes'),
-    createdAt: columnIndex('created_at'),
-    updatedAt: columnIndex('updated_at'),
   };
 
   for (let position = 0; position < dataRows.length; position += 1) {
@@ -317,21 +320,6 @@ export function parseCsvImport(
       return fail(MESSAGES.unreadable, [
         `Row ${rowNumber}: expected ${CSV_COLUMNS.length} values but found ${cells.length}.`,
       ]);
-    }
-
-    const id = cells[indexOf.id].trim();
-    if (id === '') {
-      addMessage(collector, MESSAGES.id);
-      addRowHint(collector, rowNumber, 'the ID is empty.');
-    } else if (seenIds.has(id)) {
-      addMessage(collector, MESSAGES.id);
-      addRowHint(
-        collector,
-        rowNumber,
-        `the same ID is used on row ${seenIds.get(id)}.`,
-      );
-    } else {
-      seenIds.set(id, rowNumber);
     }
 
     const category = readText(cells[indexOf.category]);
@@ -399,25 +387,23 @@ export function parseCsvImport(
       addRowHint(collector, rowNumber, 'the longitude is not valid.');
     }
 
+    // An empty source means a tapped position, so a hand-made file needs none.
     const sourceRaw = cells[indexOf.source].trim();
-    const source = sourceRaw === 'gps' || sourceRaw === 'manual' ? sourceRaw : null;
+    const source: 'gps' | 'manual' | null =
+      sourceRaw === ''
+        ? 'manual'
+        : sourceRaw === 'gps' || sourceRaw === 'manual'
+          ? sourceRaw
+          : null;
     if (source === null) {
       addMessage(collector, MESSAGES.source);
       addRowHint(collector, rowNumber, 'the position source is not GPS or a tap.');
     }
 
+    // A tapped position has no GPS accuracy, so that cell is ignored.
     const accuracyRaw = cells[indexOf.accuracy].trim();
     let accuracy: number | null = null;
-    if (source === 'manual') {
-      if (accuracyRaw !== '') {
-        addMessage(collector, MESSAGES.accuracy);
-        addRowHint(
-          collector,
-          rowNumber,
-          'a tapped position cannot have GPS accuracy.',
-        );
-      }
-    } else if (source === 'gps' && accuracyRaw !== '') {
+    if (source === 'gps' && accuracyRaw !== '') {
       const parsed = readNumber(accuracyRaw);
       if (parsed === null || Number.isNaN(parsed) || parsed < 0) {
         addMessage(collector, MESSAGES.accuracy);
@@ -427,8 +413,6 @@ export function parseCsvImport(
       }
     }
 
-    const createdAt = cells[indexOf.createdAt].trim();
-    const updatedAt = cells[indexOf.updatedAt].trim();
     let pollinationType: PollinationType | null = null;
     const pollinationTypeRaw = cells[indexOf.pollinationType].trim();
     if (pollinationTypeRaw !== '') {
@@ -453,15 +437,6 @@ export function parseCsvImport(
       );
     }
     const pollinationGroup = readText(cells[indexOf.pollinationGroup]);
-    if (
-      !ISO_PATTERN.test(createdAt) ||
-      Number.isNaN(Date.parse(createdAt)) ||
-      !ISO_PATTERN.test(updatedAt) ||
-      Number.isNaN(Date.parse(updatedAt))
-    ) {
-      addMessage(collector, MESSAGES.timestamp);
-      addRowHint(collector, rowNumber, 'the saved dates are not valid times.');
-    }
 
     const activities: PlantActivities = {
       flowering: [],
@@ -491,7 +466,7 @@ export function parseCsvImport(
     }
 
     plants.push({
-      id,
+      id: makeId(),
       category: importedCategory,
       species_common: speciesCommon,
       variety,
@@ -506,8 +481,8 @@ export function parseCsvImport(
         pollinationType === 'Other' ? pollinationTypeOther : null,
       pollination_group: pollinationGroup,
       notes: readText(cells[indexOf.notes]),
-      created_at: createdAt,
-      updated_at: updatedAt,
+      created_at: importedAt,
+      updated_at: importedAt,
       activities,
     });
   }

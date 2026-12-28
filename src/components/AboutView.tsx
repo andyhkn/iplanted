@@ -38,7 +38,6 @@ const SECTIONS: { heading: string; paragraphs: string[] }[] = [
     heading: 'A few things worth knowing',
     paragraphs: [
       'iPlanted is provided as a handy gardening tool, rather than a source of professional horticultural information. You enter your own plant info and records, so please use your own judgement when making decisions about planting and care.',
-      'We will use anonymised records to improve experiences and by using the app you are giving us permission to use your recorded information.',
       "The app and its original content remain the property of their respective owners. Please don't copy, redistribute or commercially exploit the app without permission.",
       "The app is provided as is. While we do our best to keep things working smoothly, we can't guarantee uninterrupted service or that your records will always be recoverable. Keeping your own CSV backup is the safest option.",
     ],

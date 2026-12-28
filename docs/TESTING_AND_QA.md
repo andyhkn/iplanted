@@ -123,9 +123,35 @@ These are a shared-machine figure, not a device figure. The bounds are loose on
 purpose: they catch an order-of-magnitude regression, not small drift. Do not
 tighten a bound without human approval.
 
-### 3.3 Component and state-machine tests (conditional)
+### 3.3 Component and state-machine tests (conditional) — blocked on a decision
 
-If `jest-expo` and RNTL are confirmed compatible, cover:
+The compatibility trial ran on 28 December 2026 and the answer is "yes, with
+three additions". `npx @expo/agent-cli install jest-expo jest
+@testing-library/react-native` gave `jest-expo` 58.0.18, `jest` 30.5.2 and
+`@testing-library/react-native` 14.2.0. With those in place, a trivial test of
+`src/components/ui/SectionHeader.tsx` rendered and passed once the trial added:
+
+1. `babel-preset-expo` and a `babel.config.js` with that preset (jest-expo does
+   not bring the preset itself).
+2. `moduleNameMapper` for `expo-sqlite/kv-store` to a small in-memory stand-in,
+   because `src/theme/ThemeProvider.tsx` reaches the native SQLite store.
+3. `await render(...)`. Testing Library 14 renders asynchronously; without the
+   `await`, every query fails with `render function has not been called`.
+
+The trial was then reverted, and the tool was **not** adopted, for two reasons:
+
+1. That dependency set brings four **high** advisories (`glob`, `minimatch`,
+   through `jest` 30.5). `npm audit --audit-level=high`, which is a CI gate in
+   `docs/ENGINEERING_STANDARDS.md`, then fails. Jest 30.4.2 is the fix and it is
+   a downgrade against the version the Expo installer picked.
+2. `npx @expo/agent-cli install` put all four packages in `dependencies`, not
+   `devDependencies`, so they would be bundled with the app.
+
+A human decision is needed before adoption: relax the audit gate to production
+dependencies only (`npm audit --omit=dev --audit-level=high`), or stay with
+`node --test` plus Maestro for UI coverage. Until then, no component tests exist.
+
+If the tool is adopted, cover:
 
 - `App.tsx` `UiState` transitions: idle, placing, adjusting, viewing, explore,
   settings, form, detail.

@@ -413,7 +413,7 @@ test('species group is case-insensitive and keeps a preferred label', () => {
 });
 
 test('taxonomy has the 4 approved categories and no duplicates', () => {
-  assert.deepEqual([...ORCHARD_CATEGORIES], ['Fruit', 'Nut', 'Berries', 'Other']);
+  assert.deepEqual([...ORCHARD_CATEGORIES], ['Fruit', 'Berries', 'Nut', 'Other']);
 
   const all = [];
   for (const category of ORCHARD_CATEGORIES) {

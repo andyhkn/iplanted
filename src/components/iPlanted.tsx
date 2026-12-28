@@ -27,7 +27,15 @@ export type { Coordinates };
 export type MapZoom = 'orchard' | 'overview' | 'reduced';
 
 export interface OrchardMapHandle {
-  centerOn(coords: Coordinates, zoom?: MapZoom): void;
+  /**
+   * Move the camera to a point. `resetHeading` also turns the map north-up,
+   * which is what Locate me does after the person has rotated the map.
+   */
+  centerOn(
+    coords: Coordinates,
+    zoom?: MapZoom,
+    options?: { resetHeading?: boolean },
+  ): void;
 }
 
 export interface OrchardMapProps {
@@ -55,6 +63,13 @@ const DELTAS: Record<MapZoom, { latitudeDelta: number; longitudeDelta: number }>
     reduced: { latitudeDelta: 0.1, longitudeDelta: 0.1 },
   };
 
+/** The matching camera zoom for each region delta (log2(360 / delta)). */
+const ZOOM_LEVELS: Record<MapZoom, number> = {
+  orchard: 18.5,
+  overview: 5,
+  reduced: 12,
+};
+
 const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
   function OrchardMap(props, ref) {
     const {
@@ -80,11 +95,26 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
     useImperativeHandle(
       ref,
       () => ({
-        centerOn(coords: Coordinates, zoom: MapZoom = 'orchard') {
-          mapRef.current?.animateToRegion(
-            { ...coords, ...DELTAS[zoom] },
-            reduceMotion ? 0 : 350,
-          );
+        centerOn(
+          coords: Coordinates,
+          zoom: MapZoom = 'orchard',
+          options: { resetHeading?: boolean } = {},
+        ) {
+          const map = mapRef.current;
+          if (map === null) {
+            return;
+          }
+          const duration = reduceMotion ? 0 : 350;
+          if (options.resetHeading === true) {
+            // One camera move carries the centre, the zoom and north-up, so a
+            // second call never cancels the first on Apple Maps.
+            map.animateCamera(
+              { center: coords, heading: 0, pitch: 0, zoom: ZOOM_LEVELS[zoom] },
+              { duration },
+            );
+            return;
+          }
+          map.animateToRegion({ ...coords, ...DELTAS[zoom] }, duration);
         },
       }),
       [reduceMotion],
@@ -117,10 +147,10 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
           showsMyLocationButton={false}
           showsUserLocation={isMyLocationEnabled}
           showsPointsOfInterests={false}
-          // Apple Maps shows a compass at the top right as soon as the map
-          // turns. Keep the map north-up so it never appears.
-          showsCompass={false}
-          rotateEnabled={false}
+          // The person may turn the map with two fingers. Apple Maps then
+          // shows its compass at the top right, and a tap on it goes north-up.
+          showsCompass
+          rotateEnabled
           accessibilityLabel="Orchard map"
           onPress={handleMapPress}
           onMapReady={() => onMapReady?.()}

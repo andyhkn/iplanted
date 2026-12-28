@@ -46,20 +46,6 @@
       ]
     },
     {
-      "name": "Nut",
-      "species": [
-        "Almond",
-        "Brazil nut",
-        "Chestnut",
-        "Hazelnut",
-        "Macadamia",
-        "Pecan",
-        "Pine nut",
-        "Pistachio",
-        "Walnut"
-      ]
-    },
-    {
       "name": "Berries",
       "species": [
         "Aronia berry",
@@ -86,6 +72,20 @@
         "Tayberry",
         "Whitecurrant",
         "Wineberry (Makomako)"
+      ]
+    },
+    {
+      "name": "Nut",
+      "species": [
+        "Almond",
+        "Brazil nut",
+        "Chestnut",
+        "Hazelnut",
+        "Macadamia",
+        "Pecan",
+        "Pine nut",
+        "Pistachio",
+        "Walnut"
       ]
     },
     {

@@ -276,7 +276,10 @@ function OrchardScreen({
     }
 
     setMyLocationEnabled(true);
-    mapRef.current?.centerOn(outcome.coordinates, 'orchard');
+    // Locate me always returns the map to north-up, even after a rotation.
+    mapRef.current?.centerOn(outcome.coordinates, 'orchard', {
+      resetHeading: true,
+    });
     if (outcome.isReduced) {
       setNotice(
         'Location is approximate. Turn on Precise Location in Settings for a closer fix.',
@@ -457,10 +460,6 @@ function OrchardScreen({
       return;
     }
     setUi({ kind: 'viewing', plantId: selectedPlant.id });
-  }
-
-  function handleDismissNameCard() {
-    setSelectedPlantId(null);
   }
 
   function handleCloseDetail() {
@@ -894,7 +893,6 @@ function OrchardScreen({
             <PlantNameCard
               plant={selectedPlant}
               onPress={handleOpenSelectedPlant}
-              onDismiss={handleDismissNameCard}
             />
           ) : null
         }

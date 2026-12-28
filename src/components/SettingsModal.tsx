@@ -56,8 +56,8 @@ const INFO_ROWS: {
   icon: SymbolViewProps['name'];
 }[] = [
   { subview: 'quickGuide', label: 'Quick guide', icon: 'book' },
-  { subview: 'about', label: 'About iPlanted', icon: 'info.circle' },
   { subview: 'faqs', label: 'FAQs', icon: 'questionmark.circle' },
+  { subview: 'about', label: 'About', icon: 'info.circle' },
 ];
 
 /** A light tap on iOS only. Haptics must never break a press. */
@@ -85,6 +85,13 @@ function IconWell({ name }: { name: SymbolViewProps['name'] }) {
       />
     </View>
   );
+}
+
+/** The sentence that closes the Backup & restore paragraph. */
+function plantCountLine(plantCount: number): string {
+  return plantCount === 1
+    ? '1 plant saved on this device.'
+    : `${plantCount} plants saved on this device.`;
 }
 
 export default function SettingsModal(props: SettingsModalProps) {
@@ -128,17 +135,6 @@ export default function SettingsModal(props: SettingsModalProps) {
     <ModalScreen onRequestClose={onClose} topSpacing={spacing[8]}>
       <ModalHeader title="More" leftLabel="Close" onLeft={onClose} />
 
-      <Text
-        style={[
-          styles.subheading,
-          { color: colors.textMuted },
-          tabularNums,
-        ]}
-      >
-        {plantCount === 1 ? '1 plant saved' : `${plantCount} plants saved`} on
-        this device
-      </Text>
-
       <ScrollView
         style={styles.body}
         contentContainerStyle={[
@@ -146,6 +142,57 @@ export default function SettingsModal(props: SettingsModalProps) {
           { paddingBottom: insets.bottom + spacing[24] },
         ]}
       >
+        <SectionHeader title="Appearance" style={styles.sectionTitle} />
+        <Card>
+          <View style={styles.cardPad}>
+            <View
+              style={[
+                styles.track,
+                { backgroundColor: colors.surfaceTrack },
+                isAccessibilityText && styles.trackStacked,
+              ]}
+            >
+              {APPEARANCE_OPTIONS.map((option) => {
+                const active = preference === option.key;
+                return (
+                  <Pressable
+                    key={option.key}
+                    accessibilityRole="button"
+                    accessibilityLabel={option.label}
+                    accessibilityState={{ selected: active }}
+                    onPress={() => chooseAppearance(option.key)}
+                    style={({ pressed }) => [
+                      styles.segment,
+                      active && [
+                        styles.segmentActive,
+                        {
+                          backgroundColor: colors.segActive,
+                          shadowColor: overlay.shadow,
+                        },
+                      ],
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text
+                      numberOfLines={isAccessibilityText ? undefined : 1}
+                      style={[
+                        styles.segmentText,
+                        {
+                          color: active
+                            ? colors.textHeading
+                            : colors.textSecondary,
+                        },
+                      ]}
+                    >
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </Card>
+
         <SectionHeader title="Backup & restore" style={styles.sectionTitle} />
         <Card>
           <ListRow
@@ -205,61 +252,11 @@ export default function SettingsModal(props: SettingsModalProps) {
             )}
           </ListRow>
         </Card>
-        <Text style={[styles.footnote, { color: colors.textMuted }]}>
+        <Text style={[styles.footnote, { color: colors.textMuted }, tabularNums]}>
           Your plant records live on this device only. Deleting the app erases
-          them. Export a CSV to create a backup so you can restore it later.
+          them. Export a CSV to create a backup so you can restore it later.{' '}
+          {plantCountLine(plantCount)}
         </Text>
-
-        <SectionHeader title="Appearance" style={styles.sectionTitle} />
-        <Card>
-          <View style={styles.cardPad}>
-            <View
-              style={[
-                styles.track,
-                { backgroundColor: colors.surfaceTrack },
-                isAccessibilityText && styles.trackStacked,
-              ]}
-            >
-              {APPEARANCE_OPTIONS.map((option) => {
-                const active = preference === option.key;
-                return (
-                  <Pressable
-                    key={option.key}
-                    accessibilityRole="button"
-                    accessibilityLabel={option.label}
-                    accessibilityState={{ selected: active }}
-                    onPress={() => chooseAppearance(option.key)}
-                    style={({ pressed }) => [
-                      styles.segment,
-                      active && [
-                        styles.segmentActive,
-                        {
-                          backgroundColor: colors.segActive,
-                          shadowColor: overlay.shadow,
-                        },
-                      ],
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text
-                      numberOfLines={isAccessibilityText ? undefined : 1}
-                      style={[
-                        styles.segmentText,
-                        {
-                          color: active
-                            ? colors.textHeading
-                            : colors.textSecondary,
-                        },
-                      ]}
-                    >
-                      {option.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        </Card>
 
         <SectionHeader title="Info" style={styles.sectionTitle} />
         <Card>
@@ -321,12 +318,6 @@ export default function SettingsModal(props: SettingsModalProps) {
 }
 
 const styles = StyleSheet.create({
-  subheading: {
-    ...typography.subhead,
-    paddingHorizontal: spacing[16],
-    marginTop: spacing[4],
-    marginBottom: spacing[16],
-  },
   body: {
     flex: 1,
   },

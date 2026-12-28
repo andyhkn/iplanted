@@ -41,8 +41,10 @@ export default function PlantNameCard(props: PlantNameCardProps) {
       style={({ pressed }) => [
         styles.card,
         {
-          backgroundColor: colors.surface,
-          borderColor: colors.borderHairline,
+          // The card floats over the map just above the dock, so it wears the
+          // same toned surface as that chrome.
+          backgroundColor: colors.idleDockBg,
+          borderColor: colors.idleDockBorder,
         },
         pressed && styles.pressed,
       ]}
@@ -67,15 +69,16 @@ export default function PlantNameCard(props: PlantNameCardProps) {
         {title}
       </Text>
 
-      <View style={[styles.detailsPill, { backgroundColor: colors.primaryTint }]}>
-        <Text style={[styles.detailsLabel, { color: colors.primary }]}>
+      {/* The same plain text-plus-chevron cue as a ListRow or SelectField. */}
+      <View style={styles.detailsCue}>
+        <Text style={[styles.detailsLabel, { color: colors.textSecondary }]}>
           Details
         </Text>
         <SymbolView
           name="chevron.right"
-          size={12}
+          size={14}
           weight="semibold"
-          tintColor={colors.primary}
+          tintColor={colors.textMuted}
           accessibilityElementsHidden
           importantForAccessibility="no"
         />
@@ -109,6 +112,7 @@ function createStyles(theme: Theme) {
       borderRadius: radii.control,
       alignItems: 'center',
       justifyContent: 'center',
+      flexShrink: 0,
     },
     pin: {
       width: 24,
@@ -118,17 +122,16 @@ function createStyles(theme: Theme) {
       flex: 1,
       ...typography.bodyStrong,
     },
-    detailsPill: {
+    detailsCue: {
       minHeight: MIN_TOUCH_TARGET,
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing[4],
-      borderRadius: radii.pill,
-      paddingHorizontal: spacing[12],
+      flexShrink: 0,
+      paddingLeft: spacing[4],
     },
     detailsLabel: {
-      ...typography.subheadStrong,
-      color: colors.primary,
+      ...typography.subhead,
     },
     pressed: {
       opacity: PRESSED_OPACITY,

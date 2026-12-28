@@ -42,17 +42,24 @@ function GuideRow({
   description,
   children,
   last = false,
+  alignTop = false,
 }: {
   icon: SymbolViewProps['name'];
   title: string;
   description: string;
   children?: ReactNode;
   last?: boolean;
+  /** Lines the icon well up with the first line of a row that has extra content. */
+  alignTop?: boolean;
 }) {
   const { colors } = useTheme();
   const { isAccessibilityText } = useTextScale();
   return (
-    <ListRow last={last} accessibilityLabel={`${title}. ${description}`}>
+    <ListRow
+      last={last}
+      style={alignTop ? styles.rowTop : undefined}
+      accessibilityLabel={`${title}. ${description}`}
+    >
       <IconWell name={icon} />
       <View style={styles.rowText}>
         <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
@@ -116,7 +123,7 @@ export default function QuickGuideView({ mode, onDone }: QuickGuideViewProps) {
           <GuideRow
             icon="location.fill"
             title="Locate yourself"
-            description="Tap the top-left button to find you."
+            description="Tap the top-left button to find yourself"
           />
           <GuideRow
             icon="plus"
@@ -126,7 +133,7 @@ export default function QuickGuideView({ mode, onDone }: QuickGuideViewProps) {
           <GuideRow
             icon="scissors"
             title="Details & care"
-            description="Log variety, dates, and monthly tasks."
+            description="Log variety, info, and seasonal tasks"
           />
           <GuideRow
             icon="magnifyingglass"
@@ -142,8 +149,11 @@ export default function QuickGuideView({ mode, onDone }: QuickGuideViewProps) {
             icon="leaf"
             title="Category pins"
             description="Fruit, berries, nuts, and other plants."
+            alignTop
           >
-            <View style={styles.pinRow}>
+            <View
+              style={[styles.pinRow, isAccessibilityText && styles.pinRowWrapped]}
+            >
               {PIN_LABELS.map((label) => (
                 <View key={label} style={styles.pinItem}>
                   <Image
@@ -167,7 +177,7 @@ export default function QuickGuideView({ mode, onDone }: QuickGuideViewProps) {
           <GuideRow
             icon="mappin.and.ellipse"
             title="View & edit"
-            description="Tap a pin to see its name and again for details."
+            description="Tap a pin to see its name and get to details"
             last
           />
         </Card>
@@ -228,6 +238,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: spacing[12],
   },
+  rowTop: {
+    alignItems: 'flex-start',
+  },
   rowText: {
     flex: 1,
     gap: spacing[4],
@@ -242,6 +255,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing[12],
     paddingTop: spacing[8],
+  },
+  pinRowWrapped: {
+    flexWrap: 'wrap',
   },
   pinItem: {
     alignItems: 'center',

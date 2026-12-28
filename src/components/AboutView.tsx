@@ -21,33 +21,39 @@ const CONTACT_EMAIL = 'info@iplanted.com';
 
 const SECTIONS: { heading: string; paragraphs: string[] }[] = [
   {
-    heading: 'What iPlanted does',
+    heading: 'Your data',
     paragraphs: [
-      'iPlanted is a field guide and planting diary for the plants you grow. Each plant sits on the map where it grows, with the jobs to do each season.',
-      'Add a plant, pick a category and a species, and keep the planting date, rootstock and care notes in one place.',
-    ],
-  },
-  {
-    heading: 'Your records',
-    paragraphs: [
-      'All plant records stay on this iPhone, inside the app. There is no account and no sign-in.',
-      'Deleting the app erases every record. Export a CSV backup before you delete the app or change phones.',
+      "Your garden records are stored on your device, and not backed up by us. That means they're yours to manage, and it's worth keeping a copy in case you lose or replace your device.",
+      'You can export your records as a CSV file from the app. We recommend doing this from time to time and keeping a copy somewhere safe.',
     ],
   },
   {
     heading: 'Privacy',
     paragraphs: [
-      'Your plants, notes and map positions are not sent anywhere. Anonymised records can be used to improve the app experience.',
-      'The app reads your location only when you tap Locate me or Use my location. It asks for one position at a time and does not follow you in the background.',
+      'iPlanted uses your location to help you place plants on the map. Location access is optional, and you can control it through your device settings.',
+      "We don't sell your personal information or use your garden records for advertising.",
+    ],
+  },
+  {
+    heading: 'A few things worth knowing',
+    paragraphs: [
+      'iPlanted is provided as a handy gardening tool, rather than a source of professional horticultural information. You enter your own plant info and records, so please use your own judgement when making decisions about planting and care.',
+      'We will use anonymised records to improve experiences and by using the app you are giving us permission to use your recorded information.',
+      "The app and its original content remain the property of their respective owners. Please don't copy, redistribute or commercially exploit the app without permission.",
+      "The app is provided as is. While we do our best to keep things working smoothly, we can't guarantee uninterrupted service or that your records will always be recoverable. Keeping your own CSV backup is the safest option.",
     ],
   },
 ];
 
-/** "Version 1.0.0 (build 1)", or just the version when no build is known. */
+/**
+ * "Version 1.0.0 (42)". Expo Go reports no native build number, so the build
+ * falls back to the configured iOS build number, then to no brackets at all.
+ */
 function versionLine(): string {
   const version = Constants.expoConfig?.version ?? '1.0.0';
-  const build = Constants.nativeBuildVersion;
-  return build ? `Version ${version} (build ${build})` : `Version ${version}`;
+  const build =
+    Constants.nativeBuildVersion ?? Constants.expoConfig?.ios?.buildNumber;
+  return build ? `Version ${version} (${build})` : `Version ${version}`;
 }
 
 /**
@@ -71,7 +77,7 @@ export default function AboutView({ onBack }: AboutViewProps) {
 
   return (
     <View style={styles.container}>
-      <ModalHeader title="About iPlanted" backLabel="More" onBack={onBack} />
+      <ModalHeader title="About" backLabel="More" onBack={onBack} />
 
       <ScrollView
         style={styles.body}
@@ -80,6 +86,28 @@ export default function AboutView({ onBack }: AboutViewProps) {
           { paddingBottom: insets.bottom + spacing[24] },
         ]}
       >
+        <View style={styles.section}>
+          <Text
+            accessibilityRole="header"
+            style={[styles.title, { color: colors.textHeading }]}
+          >
+            About iPlanted
+          </Text>
+          <Text style={[styles.lead, { color: colors.textHeading }]}>
+            Your garden, mapped, and recorded.
+          </Text>
+          <Text style={[styles.paragraph, { color: colors.textSecondary }]}>
+            We built iPlanted because we&apos;re keen gardeners ourselves. But we
+            kept losing track of the varieties of fruit trees and bushes we&apos;d
+            planted and when certain things needed to happen. We thought there
+            must be a better way!
+          </Text>
+          <Text style={[styles.paragraph, { color: colors.textSecondary }]}>
+            So iPlanted was born: a simple way to keep track of the fruit,
+            berries, and nuts growing in your garden.
+          </Text>
+        </View>
+
         {SECTIONS.map((section) => (
           <View key={section.heading} style={styles.section}>
             <Text
@@ -104,7 +132,11 @@ export default function AboutView({ onBack }: AboutViewProps) {
             accessibilityRole="header"
             style={[styles.heading, { color: colors.textHeading }]}
           >
-            Contact
+            Get in touch
+          </Text>
+          <Text style={[styles.paragraph, { color: colors.textSecondary }]}>
+            Have an idea, spotted something that could be better, or just want to
+            say hello? We&apos;d love to hear from you.
           </Text>
           <Pressable
             accessibilityRole="link"
@@ -126,9 +158,14 @@ export default function AboutView({ onBack }: AboutViewProps) {
           </Pressable>
         </View>
 
-        <Text style={[styles.version, { color: colors.textMuted }]}>
-          {versionLine()}
-        </Text>
+        <View style={styles.section}>
+          <Text style={[styles.version, { color: colors.textMuted }]}>
+            © 2026 iPlanted. All rights reserved.
+          </Text>
+          <Text style={[styles.version, { color: colors.textMuted }]}>
+            {versionLine()}
+          </Text>
+        </View>
       </ScrollView>
     </View>
   );
@@ -148,6 +185,12 @@ const styles = StyleSheet.create({
   },
   section: {
     gap: spacing[8],
+  },
+  title: {
+    ...typography.largeTitle,
+  },
+  lead: {
+    ...typography.bodyStrong,
   },
   heading: {
     ...typography.title2,

@@ -185,6 +185,14 @@ function OrchardScreen({
   const [notice, setNotice] = useState<string | null>(null);
   // The pin whose floating name card is open while the map is idle.
   const [selectedPlantId, setSelectedPlantId] = useState<string | null>(null);
+  // Mirrors selectedPlantId, so a fast second tap on a pin sees the current
+  // selection before React has re-rendered.
+  const selectedPlantIdRef = useRef<string | null>(null);
+
+  function selectPlant(plantId: string | null) {
+    selectedPlantIdRef.current = plantId;
+    setSelectedPlantId(plantId);
+  }
 
   // Cold-start location. Separate from gpsRequestId and isLocating, so it
   // never cancels, or is cancelled by, Locate me and Use my location.
@@ -364,7 +372,7 @@ function OrchardScreen({
 
   function handleAddPlacing() {
     cancelPendingGps();
-    setSelectedPlantId(null);
+    selectPlant(null);
     setNotice(null);
     setUi({ kind: 'placing', candidate: null });
   }
@@ -382,7 +390,7 @@ function OrchardScreen({
       });
     } else if (ui.kind === 'idle') {
       // A tap on empty map closes the name card.
-      setSelectedPlantId(null);
+      selectPlant(null);
     } else if (ui.kind === 'adjusting') {
       cancelPendingGps();
       setUi({
@@ -485,19 +493,25 @@ function OrchardScreen({
 
   function handleMarkerPress(plantId: string) {
     setNotice(null);
-    // A tap selects the pin and shows its name card, not the whole detail.
-    setSelectedPlantId(plantId);
+    // The first tap selects the pin and shows its name card. A second tap on
+    // the same pin, including a fast double tap, opens the full detail.
+    if (selectedPlantIdRef.current === plantId) {
+      setUi({ kind: 'viewing', plantId });
+      return;
+    }
+    selectPlant(plantId);
   }
 
   function handleOpenSelectedPlant() {
-    if (selectedPlant === null) {
+    const plantId = selectedPlantIdRef.current;
+    if (plantId === null) {
       return;
     }
-    setUi({ kind: 'viewing', plantId: selectedPlant.id });
+    setUi({ kind: 'viewing', plantId });
   }
 
   function handleCloseDetail() {
-    setSelectedPlantId(null);
+    selectPlant(null);
     setUi({ kind: 'idle' });
   }
 
@@ -540,7 +554,7 @@ function OrchardScreen({
       ) {
         setExploreFilter(createExploreFilter());
       }
-      setSelectedPlantId(null);
+      selectPlant(null);
       setUi({ kind: 'idle' });
       setNotice('Plant deleted.');
     } catch (error) {
@@ -553,13 +567,13 @@ function OrchardScreen({
   }
 
   function handleOpenExplore() {
-    setSelectedPlantId(null);
+    selectPlant(null);
     setNotice(null);
     setUi({ kind: 'exploring' });
   }
 
   function handleOpenSettings() {
-    setSelectedPlantId(null);
+    selectPlant(null);
     setNotice(null);
     setUi({ kind: 'settings' });
   }

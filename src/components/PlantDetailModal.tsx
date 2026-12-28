@@ -134,9 +134,7 @@ export default function PlantDetailModal(props: PlantDetailModalProps) {
             {title}
           </Text>
           {showCategory ? (
-            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-              {plant.category}
-            </Text>
+            <SectionHeader title={category} style={styles.categoryLabel} />
           ) : null}
           <View
             style={[
@@ -318,8 +316,8 @@ const styles = StyleSheet.create({
   title: {
     ...typography.largeTitle,
   },
-  subtitle: {
-    ...typography.subhead,
+  categoryLabel: {
+    marginBottom: 0,
   },
   metaPill: {
     alignSelf: 'flex-start',

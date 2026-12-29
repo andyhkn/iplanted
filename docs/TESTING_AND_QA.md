@@ -39,7 +39,7 @@ unique keys and rollback behaviour under test are the same ones the app uses.
 `TZ=Pacific/Auckland` is deliberate. It proves that local calendar dates
 survive the UTC+12 / UTC+13 boundary.
 
-The suite is 98 `test(...)` cases in nine files:
+The suite is 109 `test(...)` cases in ten files:
 
 | File | What it covers |
 | --- | --- |
@@ -50,6 +50,7 @@ The suite is 98 `test(...)` cases in nine files:
 | `tests/exploreFilter.test.cjs` | Explore filter logic and the seasonal truth table |
 | `tests/dates.test.cjs` | local date parsing and formatting across the NZ boundary |
 | `tests/starterRegion.test.cjs` | starter map regions and first camera choice |
+| `tests/plantList.test.cjs` | List view titles and brackets, subtitles, match messages for every filter, and the A-Z / Recent / Planted sorts |
 | `tests/migrations.test.cjs` | the non-destructive guard, a populated v4 to v5 upgrade, a failed v5 rollback |
 | `tests/benchmark.test.cjs` | the 1,000-plant timings in section 3.2 |
 
@@ -116,6 +117,8 @@ linux x64, 2 CPUs, Expo SDK 58, `node:sqlite`, in-memory database.
 | `getAllPlants` | 51 ms | 10,000 ms |
 | `filterPlants`, category plus activity | 1 ms | 5,000 ms |
 | `getExploreSpeciesOptions` | 11 ms | 5,000 ms |
+| `sortPlantsForList`, 1,000 plants, A-Z | 2 ms | 5,000 ms |
+| `getListTitle` + `getListSubtitle`, 1,000 plants | 6 ms | 5,000 ms |
 | `buildPlantsCsv` | 6 ms | 10,000 ms |
 | `parseCsvImport` | 33 ms | 15,000 ms |
 
@@ -182,9 +185,10 @@ Folder: `maestro/`. Maestro runs against an `expo-dev-client` build, not Expo
 Go, because Expo Go cannot load `expo-maps`, the custom bundle identifier or the
 privacy manifest.
 
-Status: the five flows below are written (`maestro/01-welcome-and-map.yaml`,
+Status: the six flows below are written (`maestro/01-welcome-and-map.yaml`,
 `02-add-edit-adjust-delete.yaml`, `03-pin-card-to-detail.yaml`,
-`04-explore-filter.yaml`, `05-more-appearance-and-info.yaml`) but **not run**.
+`04-explore-filter.yaml`, `05-more-appearance-and-info.yaml`,
+`06-map-list-toggle-and-sort.yaml`) but **not run**.
 They need a development build, and Xcode and an Apple Developer account are not
 set up yet. Their `appId` is the placeholder bundle identifier. `maestro/README.md`
 records how to run them and the rule that a failing flow is fixed in the app, not
@@ -200,6 +204,9 @@ Journeys to automate:
 4. Explore filtering: category, common name, this or next month, activities.
 5. More: Appearance toggle, Quick guide, FAQs, About, Backup and restore (with a
    fixture CSV), and the plant count wording.
+6. Map / List toggle and sort: Map to List, Add from List returning to List,
+   Detail back label `List`, the A-Z / Recent / Planted sort cycle, Explore
+   opened from List (`Show plants`, `Back to list`) and the match message.
 
 Maestro is a **pre-release gate**, not a per-PR gate. It needs a native build, so
 it runs before a TestFlight build, not on every commit.
@@ -207,8 +214,8 @@ it runs before a TestFlight build, not on every commit.
 ## 5. Visual baselines
 
 Folder: `baselines/`, holding approved Light and Dark screenshots of the key
-screens: Map with pins, pin card, plant detail, form, Explore, More, Quick
-guide, FAQs and About.
+screens: Map with pins, List view, pin card, plant detail, form, Explore, More,
+Quick guide, FAQs and About.
 
 Apple Maps tiles change with zoom, network and time of day, so a pixel diff on
 the map is noise. Compare the map by eye; compare panels, cards and text more
@@ -262,11 +269,13 @@ propose a new baseline with a reason, never overwrite one to make a check pass.
 - The 1,000-plant figures are desktop figures. No device rendering benchmark
   exists (section 3.4) because there is no development build.
 - No component or state-machine coverage: `App.tsx`, `PlantFormModal`,
-  `ExploreModal` and `SettingsModal` have no automated tests. The `jest-expo`
-  plus RNTL check passed, but the owner chose not to adopt the tool (section
-  3.3), so those screens are covered by Maestro and manual checks only.
+  `ExploreModal`, `SettingsModal` and `PlantListView` have no automated tests.
+  The `jest-expo` plus RNTL check passed, but the owner chose not to adopt the
+  tool (section 3.3), so those screens are covered by Maestro and manual
+  checks only. The pure List logic in `src/domain/plantList.ts` is covered by
+  `tests/plantList.test.cjs`.
 - No Maestro run yet and no visual baselines; `baselines/` does not exist. The
-  five flows in `maestro/` are written but unverified.
+  six flows in `maestro/` are written but unverified.
 - CI exists in `.github/workflows/ci.yml`, but the branch protection rules in
   `docs/ENGINEERING_STANDARDS.md` must be switched on in GitHub settings by a
   repository owner; a file cannot do it.

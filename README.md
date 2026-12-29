@@ -13,10 +13,12 @@
 iPlanted is a single-screen iPhone app for a home orchard. It stores plants in a local SQLite database and shows them on an Apple Maps hybrid satellite map.
 
 - **Add** places a new plant by tapping the map.
-- **Explore** filters by category, common name, this month or next month, and seasonal activities, then shows only the matching pins.
+- **Map / List** (the centred pill at the top) switches between the satellite map and a list of the plants that pass the current filter. The map stays in place under the list, so pan and zoom are kept.
+- **List** sorts the plants with one button that cycles **A-Z**, **Recent** (newest saved first) and **Planted** (newest planted date first, unknown dates last). Each row leads with the common name (or category, or variety) and can add a short seasonal hint such as `(flowering)` or `(flowering, more...)`.
+- **Explore** filters by category, common name, this month or next month, and seasonal activities, then shows only the matching pins or list rows.
 - **More** exports and imports the CSV.
 
-The map has a round compass button at the top left that centres the map on your current location.
+In Map view, the round button at the top left (Locate me) centres the map on your current location. In List view the Sort button sits on the right of the same top row.
 
 Each plant has three independent identification fields: category, common name and variety. At least one is required. The optional planted date is a local calendar date. Pollination type, an Other pollination description, pollination group, rootstock and notes are optional.
 
@@ -59,7 +61,7 @@ The repo standards live in [`docs/ENGINEERING_STANDARDS.md`](docs/ENGINEERING_ST
 - Offline satellite imagery is **not** guaranteed. Manual tap-to-place needs map imagery, so it may not work with no connection.
 - Typical phone GPS accuracy outdoors is about 3 to 10 m, and it is worse under tree canopy. The app shows the reported accuracy and lets you tap to refine.
 - There is no map clustering. Very close pins can overlap.
-- Explore filters use category, common name and seasonal activities. There is no variety search.
+- Explore filters use category, common name and seasonal activities. There is no variety search, and the List view has no free-text search box.
 - Schema version 4 resets the test tables on purpose, so records saved in earlier Expo Go previews are gone after the upgrade. Later versions must preserve real orchard data.
 - There are 4 categories with 87 bundled species: Fruit (40), Nut (9), Berries (24) and Other (14).
 

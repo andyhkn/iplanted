@@ -16,6 +16,10 @@ network call that carries user data.
 - The app is one screen. `index.ts` calls `registerRootComponent` on the app
   component. Do **not** add Expo Router, React Navigation or any other routing
   library.
+- The idle screen has two views, held in `viewMode: 'map' | 'list'` in
+  `src/App.tsx`. The List view is `src/components/PlantListView.tsx`. It is an
+  opaque layer over the still-mounted map, never a `<Modal>`, so the map keeps
+  its camera and `onMapReady` does not fire again.
 - The app component holds the `UiState` discriminated union
   (`idle`, `placing`, `creating`, `viewing`, `editing`, `adjusting`,
   `exploring`, `settings`, `quickGuide`, `designPreview`) and swaps the
@@ -27,7 +31,9 @@ network call that carries user data.
 - Layer rules:
   - `src/domain/` holds pure logic and types (`plant.ts`, `validation.ts`,
     `exploreFilter.ts`, `activities.ts`, `taxonomy.ts`, `speciesFilter.ts`,
-    `pollination.ts`, `starterRegion.ts`).
+    `pollination.ts`, `starterRegion.ts`, `plantList.ts`). `plantList.ts`
+    holds the List view title, subtitle, match message and sort helpers; keep
+    it pure so `npm test` can cover it.
   - `src/utils/` holds pure helpers (`dates.ts`).
   - `src/db/` holds the `AppDatabase` interface, `migrations.ts` and
     `plantsRepository.ts`.

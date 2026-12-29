@@ -3,7 +3,7 @@ appId: nz.placeholder.iPlanted
 ---
 - launchApp:
     clearState: true
-- assertVisible: "Quick guide"
+- assertVisible: "Welcome to iPlanted"
 - tapOn: "Get started"
 
 - tapOn: "More"

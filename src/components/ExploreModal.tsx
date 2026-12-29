@@ -52,6 +52,8 @@ import SectionHeader from './ui/SectionHeader';
 import SelectField from './ui/SelectField';
 
 export interface ExploreModalProps {
+  /** Where Explore was opened from. It changes the wording only. */
+  activeView?: 'map' | 'list';
   /** The filter that is applied to the map right now. */
   filter: ExploreFilter;
   plants: readonly PlantRecord[];
@@ -76,7 +78,7 @@ function tapHaptic() {
 }
 
 export default function ExploreModal(props: ExploreModalProps) {
-  const { filter, plants, onApply, onClose } = props;
+  const { activeView = 'map', filter, plants, onApply, onClose } = props;
   const insets = useSafeAreaInsets();
   const { colors, overlay } = useTheme();
   const { isLargeText, isAccessibilityText, isXXLText } = useTextScale();
@@ -487,7 +489,9 @@ export default function ExploreModal(props: ExploreModalProps) {
         >
           {filtered
             ? `${matchCount} of ${totalCount} plants match`
-            : `${totalCount} plants on the map`}
+            : activeView === 'list'
+              ? `${totalCount} ${totalCount === 1 ? 'plant' : 'plants'}`
+              : `${totalCount} plants on the map`}
         </Text>
         <View style={[styles.row, isAccessibilityText && styles.rowStacked]}>
           <Button
@@ -497,7 +501,15 @@ export default function ExploreModal(props: ExploreModalProps) {
             style={styles.footerButton}
           />
           <Button
-            label={changed ? 'Show on map' : 'Back to map'}
+            label={
+              changed
+                ? activeView === 'list'
+                  ? 'Show plants'
+                  : 'Show on map'
+                : activeView === 'list'
+                  ? 'Back to list'
+                  : 'Back to map'
+            }
             variant="primary"
             size="lg"
             onPress={() => onApply(cloneExploreFilter(draft))}

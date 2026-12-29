@@ -37,6 +37,22 @@ export const MONTH_SHORT_LABELS = [
   'Dec',
 ] as const;
 
+/** Long month labels in calendar order; index 0 is January (month 1). */
+export const MONTH_LONG_LABELS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
+
 export function createEmptyActivities(): PlantActivities {
   return {
     flowering: [],

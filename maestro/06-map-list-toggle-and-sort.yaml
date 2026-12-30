@@ -17,6 +17,8 @@ appId: nz.placeholder.iPlanted
 - tapOn: "Add a plant"
 - tapOn:
     point: "50%,45%"
+- assertVisible: "New plant position"
+- assertVisible: "Continue"
 - tapOn: "Continue"
 - tapOn: "Category"
 - tapOn: "Fruit"
@@ -33,11 +35,11 @@ appId: nz.placeholder.iPlanted
 - assertVisible: "List"
 - tapOn: "List"
 
-# The Sort button cycles A-Z, Recent, Planted, then back to A-Z.
+# The Sort button cycles A-Z, Added, Planted, then back to A-Z.
 - assertVisible: "Sort: A-Z"
 - tapOn: "Sort: A-Z"
-- assertVisible: "Sort: Recent"
-- tapOn: "Sort: Recent"
+- assertVisible: "Sort: Added"
+- tapOn: "Sort: Added"
 - assertVisible: "Sort: Planted"
 - tapOn: "Sort: Planted"
 - assertVisible: "Sort: A-Z"
@@ -48,17 +50,23 @@ appId: nz.placeholder.iPlanted
 - assertVisible: "1 plant"
 - tapOn: "Fruit"
 - tapOn: "Filter by common name"
+- assertVisible: "Search common name"
 - tapOn: "Apple"
 - tapOn: "Harvest"
 - assertVisible: "Show plants"
 - tapOn: "Show plants"
-- assertVisible: "1 of 1 plant match apple"
+# The plant has no harvest months, so the category common name still wins
+# over the seasonal part: 0 of 1 matches apple, and the empty state shows.
+- assertVisible: "0 of 1 plant match apple"
+- assertVisible: "No matching plants"
 - assertVisible: "Clear filters"
 
 # Clear the filter and return to the plain list.
 - tapOn: "Clear filters"
 - assertVisible: "1 plant"
 
-# Back to Map: the map stayed mounted, so the locate button is back.
+# Back to Map: the map stayed mounted, so the locate button is back and the
+# saved pin shows its accessibility label.
 - tapOn: "Map"
 - assertVisible: "Locate me on the map"
+- assertVisible: "Apple"

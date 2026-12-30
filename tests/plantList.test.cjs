@@ -107,7 +107,7 @@ test('getListSubtitle joins variety and planted date, and never repeats variety'
   );
 });
 
-test('getMatchingActivitiesForPlant only explains general-month and multi-activity filters', () => {
+test('getMatchingActivitiesForPlant returns matches only when a seasonal filter is active', () => {
   const plant = makePlant({
     activities: {
       flowering: [11, 12],
@@ -119,19 +119,39 @@ test('getMatchingActivitiesForPlant only explains general-month and multi-activi
     },
   });
 
-  // Single category filter: no brackets.
+  // No filter, category only, common name only: no brackets.
+  assert.deepEqual(
+    getMatchingActivitiesForPlant(plant, createExploreFilter(), NOW),
+    [],
+  );
   assert.deepEqual(
     getMatchingActivitiesForPlant(plant, createExploreFilter({ category: 'Fruit' }), NOW),
     [],
   );
-  // Single activity, with or without a month: no brackets.
+  assert.deepEqual(
+    getMatchingActivitiesForPlant(
+      plant,
+      createExploreFilter({ category: 'Fruit', speciesCommon: 'Apple' }),
+      NOW,
+    ),
+    [],
+  );
+  // Single activity, with or without a month: the chosen activity matches.
   assert.deepEqual(
     getMatchingActivitiesForPlant(
       plant,
       createExploreFilter({ activities: ['flowering'], monthChoice: 'this' }),
       NOW,
     ),
-    [],
+    ['flowering'],
+  );
+  assert.deepEqual(
+    getMatchingActivitiesForPlant(
+      plant,
+      createExploreFilter({ activities: ['harvest'] }),
+      NOW,
+    ),
+    ['harvest'],
   );
   // General month: matching activities in ACTIVITY_TYPES order.
   assert.deepEqual(
@@ -163,7 +183,7 @@ test('getMatchingActivitiesForPlant only explains general-month and multi-activi
   );
 });
 
-test('getListTitle adds (activity) or (activity, more...) brackets', () => {
+test('getListTitle has the three tag states: plain, (activity) and (activity, more...)', () => {
   const twoMatches = makePlant({
     species_common: 'Apple',
     activities: { ...EMPTY_ACTIVITIES, flowering: [12], harvest: [12] },
@@ -172,24 +192,64 @@ test('getListTitle adds (activity) or (activity, more...) brackets', () => {
     species_common: 'Avocado',
     activities: { ...EMPTY_ACTIVITIES, flowering: [12] },
   });
-  const noMatch = makePlant({
+  const noMatchInMonth = makePlant({
     species_common: 'Lemon',
     activities: { ...EMPTY_ACTIVITIES, harvest: [7] },
   });
 
+  // No seasonal filter: plain title.
+  assert.equal(getListTitle(twoMatches, createExploreFilter(), NOW), 'Apple');
+  assert.equal(
+    getListTitle(twoMatches, createExploreFilter({ category: 'Fruit' }), NOW),
+    'Apple',
+  );
+  assert.equal(
+    getListTitle(twoMatches, createExploreFilter({ speciesCommon: 'Apple' }), NOW),
+    'Apple',
+  );
+
+  // General month: one tag or the more... tag.
   const december = createExploreFilter({ monthChoice: 'this' });
   assert.equal(getListTitle(oneMatch, december, NOW), 'Avocado (flowering)');
   assert.equal(getListTitle(twoMatches, december, NOW), 'Apple (flowering, more...)');
-  assert.equal(getListTitle(noMatch, december, NOW), 'Lemon');
+  assert.equal(getListTitle(noMatchInMonth, december, NOW), 'Lemon');
+
+  // Single activity, with and without a month: always the one tag.
+  assert.equal(
+    getListTitle(twoMatches, createExploreFilter({ activities: ['harvest'] }), NOW),
+    'Apple (harvest)',
+  );
+  assert.equal(
+    getListTitle(
+      twoMatches,
+      createExploreFilter({ activities: ['harvest'], monthChoice: 'this' }),
+      NOW,
+    ),
+    'Apple (harvest)',
+  );
 
   // Multi-activity filter uses the first activity in ACTIVITY_TYPES order.
   const multi = createExploreFilter({ activities: ['harvest', 'flowering'] });
   assert.equal(getListTitle(oneMatch, multi, NOW), 'Avocado (flowering)');
   assert.equal(getListTitle(twoMatches, multi, NOW), 'Apple (flowering, more...)');
+  assert.equal(
+    getListTitle(
+      twoMatches,
+      createExploreFilter({ activities: ['harvest', 'flowering'], monthChoice: 'next' }),
+      NOW,
+    ),
+    'Apple',
+  );
 
-  // A single activity filter never adds a bracket.
-  const single = createExploreFilter({ activities: ['harvest'], monthChoice: 'this' });
-  assert.equal(getListTitle(twoMatches, single, NOW), 'Apple');
+  // Category plus seasonal: the bracket still explains the seasonal part.
+  assert.equal(
+    getListTitle(
+      twoMatches,
+      createExploreFilter({ category: 'Fruit', speciesCommon: 'Apple', monthChoice: 'this' }),
+      NOW,
+    ),
+    'Apple (flowering, more...)',
+  );
 });
 
 test('getListMatchMessage counts plants when no filter is active', () => {
@@ -198,60 +258,49 @@ test('getListMatchMessage counts plants when no filter is active', () => {
   assert.equal(getListMatchMessage(1, 1, filter, NOW), '1 plant');
 });
 
-test('getListMatchMessage uses each single-activity phrase, with and without a month', () => {
-  const phrases = {
-    flowering: 'are flowering',
-    spray: 'need spraying',
-    fruit_thinning: 'need thinning',
-    feed: 'need feeding',
-    harvest: 'need harvesting',
-    prune: 'need pruning',
-  };
-  for (const [type, phrase] of Object.entries(phrases)) {
-    const withMonth = createExploreFilter({ activities: [type], monthChoice: 'this' });
-    assert.equal(
-      getListMatchMessage(3, 8, withMonth, NOW),
-      `3 of 8 plants ${phrase} in December`,
-      type,
-    );
-    const withoutMonth = createExploreFilter({ activities: [type] });
-    assert.equal(
-      getListMatchMessage(3, 8, withoutMonth, NOW),
-      `3 of 8 plants ${phrase}`,
-      type,
-    );
-  }
-  // Next month uses the long January name.
-  assert.equal(
-    getListMatchMessage(
-      2,
-      5,
-      createExploreFilter({ activities: ['harvest'], monthChoice: 'next' }),
-      NOW,
-    ),
-    '2 of 5 plants need harvesting in January',
-  );
-  // Singular total.
-  assert.equal(
-    getListMatchMessage(
-      1,
-      1,
-      createExploreFilter({ activities: ['flowering'], monthChoice: 'this' }),
-      NOW,
-    ),
-    '1 of 1 plant are flowering in December',
-  );
-});
-
-test('getListMatchMessage counts matching plants for general and multi-activity filters', () => {
+test('getListMatchMessage: every seasonal filter (rows 5-9) reads "have activities"', () => {
+  // Row 5: month only, no activities.
   assert.equal(
     getListMatchMessage(3, 8, createExploreFilter({ monthChoice: 'this' }), NOW),
-    '3 of 8 plants match activities in December',
+    '3 of 8 plants have activities in December',
   );
   assert.equal(
     getListMatchMessage(2, 5, createExploreFilter({ monthChoice: 'next' }), NOW),
-    '2 of 5 plants match activities in January',
+    '2 of 5 plants have activities in January',
   );
+
+  // Row 6: one activity, any month.
+  const types = ['flowering', 'spray', 'fruit_thinning', 'feed', 'harvest', 'prune'];
+  for (const type of types) {
+    assert.equal(
+      getListMatchMessage(3, 8, createExploreFilter({ activities: [type] }), NOW),
+      '3 of 8 plants have activities',
+      type,
+    );
+    // Row 7: one activity plus this month.
+    assert.equal(
+      getListMatchMessage(
+        3,
+        8,
+        createExploreFilter({ activities: [type], monthChoice: 'this' }),
+        NOW,
+      ),
+      '3 of 8 plants have activities in December',
+      type,
+    );
+    assert.equal(
+      getListMatchMessage(
+        2,
+        5,
+        createExploreFilter({ activities: [type], monthChoice: 'next' }),
+        NOW,
+      ),
+      '2 of 5 plants have activities in January',
+      type,
+    );
+  }
+
+  // Row 8: two or more activities, any month.
   assert.equal(
     getListMatchMessage(
       4,
@@ -259,8 +308,9 @@ test('getListMatchMessage counts matching plants for general and multi-activity 
       createExploreFilter({ activities: ['flowering', 'harvest'] }),
       NOW,
     ),
-    '4 of 9 plants match activities',
+    '4 of 9 plants have activities',
   );
+  // Row 9: two or more activities plus a month.
   assert.equal(
     getListMatchMessage(
       4,
@@ -268,7 +318,16 @@ test('getListMatchMessage counts matching plants for general and multi-activity 
       createExploreFilter({ activities: ['flowering', 'harvest'], monthChoice: 'this' }),
       NOW,
     ),
-    '4 of 9 plants match activities in December',
+    '4 of 9 plants have activities in December',
+  );
+  assert.equal(
+    getListMatchMessage(
+      0,
+      1,
+      createExploreFilter({ monthChoice: 'next' }),
+      NOW,
+    ),
+    '0 of 1 plant have activities in January',
   );
 });
 
@@ -286,7 +345,9 @@ test('getListMatchMessage uses category or common name wording, alone and combin
     ),
     '2 of 4 plants match blueberry',
   );
-  // Combined with a seasonal filter: the category part only.
+  // Combined with a seasonal filter: the category part only. This is the
+  // agreed precedence for the combined case outside rows 1-9: the common name
+  // (or category) wins and the seasonal part stays on the filter pill.
   assert.equal(
     getListMatchMessage(
       2,

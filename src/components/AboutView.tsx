@@ -21,6 +21,13 @@ const CONTACT_EMAIL = 'info@iplanted.com';
 
 const SECTIONS: { heading: string; paragraphs: string[] }[] = [
   {
+    heading: 'Your garden, mapped, and recorded.',
+    paragraphs: [
+      "We built iPlanted because we're keen gardeners ourselves. But we kept losing track of the varieties of fruit trees and bushes we'd planted and when certain things needed to happen. We thought there must be a better way!",
+      'So iPlanted was born: a simple way to keep track of the fruit, berries, and nuts growing in your garden.',
+    ],
+  },
+  {
     heading: 'Your data',
     paragraphs: [
       "Your garden records are stored on your device, and not backed up by us. That means they're yours to manage, and it's worth keeping a copy in case you lose or replace your device.",
@@ -85,22 +92,6 @@ export default function AboutView({ onBack }: AboutViewProps) {
           { paddingBottom: insets.bottom + spacing[24] },
         ]}
       >
-        <View style={styles.section}>
-          <Text style={[styles.lead, { color: colors.textHeading }]}>
-            Your garden, mapped, and recorded.
-          </Text>
-          <Text style={[styles.paragraph, { color: colors.textSecondary }]}>
-            We built iPlanted because we&apos;re keen gardeners ourselves. But we
-            kept losing track of the varieties of fruit trees and bushes we&apos;d
-            planted and when certain things needed to happen. We thought there
-            must be a better way!
-          </Text>
-          <Text style={[styles.paragraph, { color: colors.textSecondary }]}>
-            So iPlanted was born: a simple way to keep track of the fruit,
-            berries, and nuts growing in your garden.
-          </Text>
-        </View>
-
         {SECTIONS.map((section) => (
           <View key={section.heading} style={styles.section}>
             <Text
@@ -178,9 +169,6 @@ const styles = StyleSheet.create({
   },
   section: {
     gap: spacing[8],
-  },
-  lead: {
-    ...typography.bodyStrong,
   },
   heading: {
     ...typography.title2,

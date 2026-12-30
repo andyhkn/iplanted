@@ -55,19 +55,16 @@ const LIST_ACTIVITY_LABELS: Record<ActivityType, string> = {
 };
 
 /**
- * The activities to show in brackets on a list row. Only a general-month
- * filter or a filter with two or more activities explains the row; a single
- * activity or a single category needs no hint.
+ * The activities to show in brackets on a list row. Any seasonal filter (a
+ * month, one or more activities) explains the row; a filter with no seasonal
+ * part (no filter, category only, common name only) adds no hint.
  */
 export function getMatchingActivitiesForPlant(
   plant: PlantRecord,
   filter: ExploreFilter,
   now: Date = new Date(),
 ): ActivityType[] {
-  const generalMonth =
-    filter.monthChoice !== null && filter.activities.length === 0;
-  const multiActivity = filter.activities.length > 1;
-  if (!generalMonth && !multiActivity) {
+  if (filter.monthChoice === null && filter.activities.length === 0) {
     return [];
   }
   const allowed: readonly ActivityType[] =
@@ -125,20 +122,12 @@ export function getListSubtitle(plant: PlantRecord): string | null {
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
-const SINGLE_ACTIVITY_PHRASE: Record<ActivityType, string> = {
-  flowering: 'are flowering',
-  spray: 'need spraying',
-  feed: 'need feeding',
-  prune: 'need pruning',
-  fruit_thinning: 'need thinning',
-  harvest: 'need harvesting',
-};
-
 /**
  * The summary line at the top of the List view. It always counts plants,
- * never activities. When a category or common name filter is combined with a
- * seasonal filter, only the category part is shown; the filter pill already
- * carries the seasonal part.
+ * never activities. A seasonal filter reads "have activities" ("in <Month>"
+ * when a month is chosen), whatever the number of activities. When a category
+ * or common name filter is combined with a seasonal filter, only the category
+ * part is shown; the filter pill already carries the seasonal part.
  */
 export function getListMatchMessage(
   matchCount: number,
@@ -163,18 +152,10 @@ export function getListMatchMessage(
     filter.monthChoice !== null ? resolveFilterMonth(filter, now) : null;
   const monthName = month !== null ? MONTH_LONG_LABELS[month - 1] : null;
 
-  if (filter.activities.length === 1) {
-    const phrase = SINGLE_ACTIVITY_PHRASE[filter.activities[0]];
-    if (monthName === null) {
-      return `${prefix} ${phrase}`;
-    }
-    return `${prefix} ${phrase} in ${monthName}`;
-  }
-
   if (monthName === null) {
-    return `${prefix} match activities`;
+    return `${prefix} have activities`;
   }
-  return `${prefix} match activities in ${monthName}`;
+  return `${prefix} have activities in ${monthName}`;
 }
 
 function localeCompareIgnoreCase(left: string, right: string): number {

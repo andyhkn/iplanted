@@ -11,6 +11,7 @@ appId: nz.placeholder.iPlanted
 - assertVisible: "Tap anywhere on the map"
 - tapOn:
     point: "50%,45%"
+- assertVisible: "New plant position"
 - assertVisible: "Continue"
 - tapOn: "Continue"
 
@@ -22,8 +23,9 @@ appId: nz.placeholder.iPlanted
 - tapOn: "Apple"
 - tapOn: "Save"
 
-# Saving returns to the map with nothing selected, so tap the new pin to show
-# its card.
+# Saving returns to the map with nothing selected. The saved pin is on the
+# map with its accessibility label, so assert it, then tap it to show its card.
+- assertVisible: "Apple"
 - tapOn:
     point: "50%,45%"
 - assertVisible: "Open details for Apple"
@@ -41,6 +43,7 @@ appId: nz.placeholder.iPlanted
 - assertVisible: "Update plant location"
 - tapOn:
     point: "55%,50%"
+- assertVisible: "New plant position"
 - tapOn: "Save location"
 
 # Delete it and confirm.

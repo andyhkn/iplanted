@@ -1,5 +1,7 @@
 import type { ImageRequireSource, ImageURISource } from 'react-native';
 
+import type { PlantPinKind } from '../domain/mapPins';
+
 /**
  * Teardrop map pin sprites (assets/pins/).
  * The canvas is 40×48pt with the tip at (20, 39).
@@ -30,6 +32,19 @@ export const ADJUSTING_PIN_IMAGE: PinImageSource =
 
 export const CANDIDATE_PIN_IMAGE: PinImageSource =
   require('../../assets/pins/pin-candidate.png');
+
+const PIN_KIND_IMAGES: Record<PlantPinKind, PinImageSource> = {
+  fruit: CATEGORY_PIN_IMAGES.fruit,
+  nut: CATEGORY_PIN_IMAGES.nut,
+  berries: CATEGORY_PIN_IMAGES.berries,
+  other: CATEGORY_PIN_IMAGES.other,
+  adjusting: ADJUSTING_PIN_IMAGE,
+};
+
+/** Resolve the pin kind from `getPlantPinKind` to its sprite. */
+export function getPinKindImage(kind: PlantPinKind): PinImageSource {
+  return PIN_KIND_IMAGES[kind];
+}
 
 /** Every pin sprite, for the design system preview. */
 export const ALL_PIN_IMAGES: { key: string; label: string; image: PinImageSource }[] =

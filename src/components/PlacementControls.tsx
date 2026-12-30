@@ -246,7 +246,7 @@ export default function PlacementControls(props: PlacementControlsProps) {
 
   return (
     <View
-      style={[styles.dockStack, { bottom: insets.bottom + spacing[8] }]}
+      style={[styles.dockStack, { bottom: insets.bottom + spacing[24] }]}
       pointerEvents="box-none"
     >
       {aboveDock}

@@ -19,7 +19,10 @@ network call that carries user data.
 - The idle screen has two views, held in `viewMode: 'map' | 'list'` in
   `src/App.tsx`. The List view is `src/components/PlantListView.tsx`. It is an
   opaque layer over the still-mounted map, never a `<Modal>`, so the map keeps
-  its camera and `onMapReady` does not fire again.
+  its camera and `onMapReady` does not fire again. The List sort button cycles
+  A-Z, Added (newest saved first) and Planted. Activity tags (`(flowering)`,
+  `(flowering, more...)`) appear only in `PlantListView`, never on the map,
+  the name card or the Detail screen.
 - The app component holds the `UiState` discriminated union
   (`idle`, `placing`, `creating`, `viewing`, `editing`, `adjusting`,
   `exploring`, `settings`, `quickGuide`, `designPreview`) and swaps the
@@ -31,9 +34,10 @@ network call that carries user data.
 - Layer rules:
   - `src/domain/` holds pure logic and types (`plant.ts`, `validation.ts`,
     `exploreFilter.ts`, `activities.ts`, `taxonomy.ts`, `speciesFilter.ts`,
-    `pollination.ts`, `starterRegion.ts`, `plantList.ts`). `plantList.ts`
-    holds the List view title, subtitle, match message and sort helpers; keep
-    it pure so `npm test` can cover it.
+    `pollination.ts`, `starterRegion.ts`, `plantList.ts`, `mapPins.ts`).
+    `plantList.ts` holds the List view title, activity tag, subtitle, match
+    message and sort helpers; `mapPins.ts` picks the pin kind for a plant.
+    Keep both pure so `npm test` can cover them.
   - `src/utils/` holds pure helpers (`dates.ts`).
   - `src/db/` holds the `AppDatabase` interface, `migrations.ts` and
     `plantsRepository.ts`.

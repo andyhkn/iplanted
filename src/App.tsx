@@ -97,7 +97,7 @@ type UiState =
 
 const SORT_LABELS: Record<ListSortMode, string> = {
   alpha: 'A-Z',
-  recent: 'Recent',
+  recent: 'Added',
   planted: 'Planted',
 };
 
@@ -1079,7 +1079,7 @@ function OrchardScreen({
       ) : null}
 
       <View
-        style={[styles.topStack, { paddingTop: insets.top + spacing[8] }]}
+        style={[styles.topStack, { paddingTop: insets.top + spacing[16] }]}
         pointerEvents="box-none"
       >
         {ui.kind === 'idle' ? renderTopRow() : null}

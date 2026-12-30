@@ -40,6 +40,11 @@ export interface SearchablePickerProps {
   customConfirmLabel?: string;
   /** Allow the free-text view to save an empty value. Default false. */
   allowEmptyCustom?: boolean;
+  /**
+   * Offer a top row with this label that selects null ("All"). When omitted
+   * there is no such row. The row follows the search box like any other row.
+   */
+  allOptionLabel?: string;
 }
 
 export default function SearchablePicker(props: SearchablePickerProps) {
@@ -58,6 +63,7 @@ export default function SearchablePicker(props: SearchablePickerProps) {
     customPlaceholder = 'Type your own name',
     customConfirmLabel = 'Use this name',
     allowEmptyCustom = false,
+    allOptionLabel,
   } = props;
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
@@ -65,13 +71,13 @@ export default function SearchablePicker(props: SearchablePickerProps) {
   const [customMode, setCustomMode] = useState(startInCustom);
   const [customText, setCustomText] = useState(customValue);
 
+  const searchText = query.trim().toLowerCase();
   const filtered = useMemo(() => {
-    const search = query.trim().toLowerCase();
-    if (!search) {
+    if (!searchText) {
       return options;
     }
-    return options.filter((option) => option.toLowerCase().includes(search));
-  }, [options, query]);
+    return options.filter((option) => option.toLowerCase().includes(searchText));
+  }, [options, searchText]);
 
   function startCustom() {
     setCustomText(
@@ -150,8 +156,15 @@ export default function SearchablePicker(props: SearchablePickerProps) {
   const showOtherRow = allowCustom;
   const showClearRow = showClear && value !== null;
   const showEmptyMessage = filtered.length === 0 && showSearch;
+  const showAllRow =
+    allOptionLabel !== undefined &&
+    (searchText === '' || allOptionLabel.toLowerCase().includes(searchText));
   const totalRows =
-    filtered.length + (showEmptyMessage ? 1 : 0) + (showOtherRow ? 1 : 0) + (showClearRow ? 1 : 0);
+    (showAllRow ? 1 : 0) +
+    filtered.length +
+    (showEmptyMessage ? 1 : 0) +
+    (showOtherRow ? 1 : 0) +
+    (showClearRow ? 1 : 0);
   let rowIndex = 0;
   function nextIsLast(): boolean {
     rowIndex += 1;
@@ -204,6 +217,29 @@ export default function SearchablePicker(props: SearchablePickerProps) {
         ]}
       >
         <Card>
+          {showAllRow && allOptionLabel !== undefined ? (
+            <ListRow
+              selected={value === null}
+              last={nextIsLast()}
+              accessibilityState={{ selected: value === null }}
+              onPress={() => onSelect(null)}
+            >
+              <Text style={[styles.rowText, { color: colors.textPrimary }]}>
+                {allOptionLabel}
+              </Text>
+              {value === null ? (
+                <SymbolView
+                  name="checkmark"
+                  size={17}
+                  weight="semibold"
+                  tintColor={colors.primary}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                />
+              ) : null}
+            </ListRow>
+          ) : null}
+
           {filtered.map((option) => {
             const selected = option === value;
             return (

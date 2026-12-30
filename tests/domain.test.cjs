@@ -7,6 +7,9 @@ const {
   resolveSelectedPlant,
 } = require('../.test-build/src/domain/plant.js');
 const {
+  getPlantPinKind,
+} = require('../.test-build/src/domain/mapPins.js');
+const {
   POLLINATION_TYPES,
   formatPollinationType,
   isPollinationPopulated,
@@ -545,6 +548,39 @@ test('activity month summaries and equality drive the form UI', () => {
   assert.deepEqual(left.harvest, [3, 4]);
 });
 
+
+test('map pin kind covers every category, the fallback and the adjusting plant', () => {
+  const fruit = { id: 'a', category: 'Fruit' };
+  const nut = { id: 'b', category: 'Nut' };
+  const berries = { id: 'c', category: 'Berries' };
+  const other = { id: 'd', category: 'Other' };
+  const unknown = { id: 'e', category: 'Vines' };
+  const missing = { id: 'f', category: null };
+  const blank = { id: 'g', category: '  ' };
+
+  // Idle and placing always show the category pin.
+  for (const mode of ['idle', 'placing']) {
+    assert.equal(getPlantPinKind(fruit, mode, null), 'fruit');
+    assert.equal(getPlantPinKind(nut, mode, null), 'nut');
+    assert.equal(getPlantPinKind(berries, mode, null), 'berries');
+    assert.equal(getPlantPinKind(other, mode, null), 'other');
+    // A null, blank or unknown category falls back to Other.
+    assert.equal(getPlantPinKind(unknown, mode, null), 'other');
+    assert.equal(getPlantPinKind(missing, mode, null), 'other');
+    assert.equal(getPlantPinKind(blank, mode, null), 'other');
+    // A stale adjusting id never changes an idle or placing pin.
+    assert.equal(getPlantPinKind(fruit, mode, 'a'), 'fruit');
+  }
+
+  // Lower case and spaces are accepted.
+  assert.equal(getPlantPinKind({ id: 'h', category: ' nut ' }, 'idle', null), 'nut');
+
+  // Adjusting: only the plant being moved shows the adjusting pin.
+  assert.equal(getPlantPinKind(fruit, 'adjusting', 'a'), 'adjusting');
+  assert.equal(getPlantPinKind(fruit, 'adjusting', 'b'), 'fruit');
+  assert.equal(getPlantPinKind(missing, 'adjusting', 'a'), 'other');
+  assert.equal(getPlantPinKind(fruit, 'adjusting', null), 'fruit');
+});
 
 test('resolveSelectedPlant finds the pin, or nothing', () => {
   const plants = [{ id: 'a' }, { id: 'b' }];

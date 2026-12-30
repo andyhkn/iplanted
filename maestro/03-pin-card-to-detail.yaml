@@ -10,12 +10,17 @@ appId: nz.placeholder.iPlanted
 - tapOn: "Add a plant"
 - tapOn:
     point: "50%,45%"
+- assertVisible: "New plant position"
+- assertVisible: "Continue"
 - tapOn: "Continue"
 - tapOn: "Category"
 - tapOn: "Fruit"
 - tapOn: "Common name"
 - tapOn: "Apple"
 - tapOn: "Save"
+
+# The saved pin is on the map with its accessibility label.
+- assertVisible: "Apple"
 
 # First tap on the pin shows the floating card.
 - tapOn:

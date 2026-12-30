@@ -1,4 +1,10 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import MapView, {
   Marker,
@@ -7,6 +13,7 @@ import MapView, {
   type Region,
 } from 'react-native-maps';
 
+import { getPlantPinKind } from '../domain/mapPins';
 import {
   getDetailTitle,
   type Coordinates,
@@ -14,12 +21,12 @@ import {
 } from '../domain/plant';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import {
-  ADJUSTING_PIN_IMAGE,
   CANDIDATE_PIN_IMAGE,
   PIN_ANCHOR,
   PIN_CENTER_OFFSET,
   PIN_SIZE,
-  getCategoryPinImage,
+  getPinKindImage,
+  type PinImageSource,
 } from './categoryPins';
 
 export type { Coordinates };
@@ -69,6 +76,115 @@ const ZOOM_LEVELS: Record<MapZoom, number> = {
   overview: 5,
   reduced: 12,
 };
+
+/**
+ * How long a pin keeps tracking view changes when <Image onLoad> does not
+ * fire, for example for a local asset already in the cache.
+ */
+const PIN_TRACK_FALLBACK_MS = 400;
+
+interface PinMarkerProps {
+  coordinate: Coordinates;
+  image: PinImageSource;
+  identifier?: string;
+  title?: string;
+  accessibilityLabel?: string;
+  zIndex?: number;
+  onPress?: (event: MarkerPressEvent) => void;
+  /** The moving candidate pin always tracks, so it never lags behind. */
+  keepTracking?: boolean;
+}
+
+/**
+ * One map pin. The image sits in a plain, non-collapsable View so the native
+ * map can always snapshot it under Fabric. Tracking starts on mount and when
+ * the sprite changes, then stops one frame after the image loads (or after a
+ * short fallback), so moving the map stays smooth.
+ */
+function PinMarker(props: PinMarkerProps) {
+  const {
+    coordinate,
+    image,
+    identifier,
+    title,
+    accessibilityLabel,
+    zIndex,
+    onPress,
+    keepTracking = false,
+  } = props;
+  const [tracksViewChanges, setTracksViewChanges] = useState(true);
+  const frameRef = useRef<number | null>(null);
+  const fallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearTimers = () => {
+    if (fallbackRef.current !== null) {
+      clearTimeout(fallbackRef.current);
+      fallbackRef.current = null;
+    }
+    if (frameRef.current !== null) {
+      cancelAnimationFrame(frameRef.current);
+      frameRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    // A new sprite needs a fresh snapshot.
+    clearTimers();
+    setTracksViewChanges(true);
+    if (keepTracking) {
+      return clearTimers;
+    }
+    fallbackRef.current = setTimeout(() => {
+      fallbackRef.current = null;
+      setTracksViewChanges(false);
+    }, PIN_TRACK_FALLBACK_MS);
+    return clearTimers;
+  }, [image, keepTracking]);
+
+  const handleLoad = () => {
+    if (keepTracking) {
+      return;
+    }
+    if (fallbackRef.current !== null) {
+      clearTimeout(fallbackRef.current);
+      fallbackRef.current = null;
+    }
+    if (frameRef.current !== null) {
+      cancelAnimationFrame(frameRef.current);
+    }
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = null;
+      setTracksViewChanges(false);
+    });
+  };
+
+  return (
+    <Marker
+      identifier={identifier}
+      coordinate={{
+        latitude: coordinate.latitude,
+        longitude: coordinate.longitude,
+      }}
+      title={title}
+      accessibilityLabel={accessibilityLabel ?? title}
+      zIndex={zIndex}
+      centerOffset={PIN_CENTER_OFFSET}
+      anchor={PIN_ANCHOR}
+      tracksViewChanges={tracksViewChanges}
+      stopPropagation
+      onPress={onPress}
+    >
+      <View collapsable={false} style={styles.pinFrame}>
+        <Image
+          source={image}
+          style={styles.pinImage}
+          fadeDuration={0}
+          onLoad={handleLoad}
+        />
+      </View>
+    </Marker>
+  );
+}
 
 const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
   function OrchardMap(props, ref) {
@@ -126,8 +242,23 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
       if (event.nativeEvent.action === 'marker-press') {
         return;
       }
+      // A press without a usable point (for example on the user-location dot
+      // or a map control) must never create an empty or invalid candidate.
+      const coordinate = event.nativeEvent.coordinate as
+        | Coordinates
+        | undefined;
+      if (
+        !coordinate ||
+        !Number.isFinite(coordinate.latitude) ||
+        !Number.isFinite(coordinate.longitude)
+      ) {
+        return;
+      }
       // Idle taps clear the open name card, so forward every mode.
-      onMapPress(event.nativeEvent.coordinate);
+      onMapPress({
+        latitude: coordinate.latitude,
+        longitude: coordinate.longitude,
+      });
     };
 
     const handleMarkerPress = (plantId: string) => {
@@ -158,64 +289,39 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
           onTouchStart={() => onUserInteract?.()}
         >
           {plants.map((plant) => {
-            const isAdjusting =
-              mode === 'adjusting' && adjustingPlantId === plant.id;
+            const kind = getPlantPinKind(plant, mode, adjustingPlantId);
             return (
-              <Marker
+              <PinMarker
                 key={plant.id}
                 identifier={plant.id}
                 coordinate={{
                   latitude: plant.latitude,
                   longitude: plant.longitude,
                 }}
+                image={getPinKindImage(kind)}
                 // A label, not a title: the floating name card replaces the
                 // native Apple Maps callout bubble.
                 accessibilityLabel={getDetailTitle(plant)}
                 zIndex={
                   mode === 'idle' && selectedPlantId === plant.id ? 10 : 0
                 }
-                centerOffset={PIN_CENTER_OFFSET}
-                anchor={PIN_ANCHOR}
-                stopPropagation
                 onPress={(event: MarkerPressEvent) => {
                   event.stopPropagation?.();
                   handleMarkerPress(plant.id);
                 }}
-              >
-                {/**
-                 * The pin is a child view, not the `image` prop. In Bridgeless
-                 * mode the `image` prop cannot load a local PNG and draws
-                 * nothing. A plain Image child snapshots reliably.
-                 */}
-                <Image
-                  source={
-                    isAdjusting
-                      ? ADJUSTING_PIN_IMAGE
-                      : getCategoryPinImage(plant.category)
-                  }
-                  style={PIN_SIZE}
-                  fadeDuration={0}
-                />
-              </Marker>
+              />
             );
           })}
 
           {candidate ? (
-            <Marker
+            <PinMarker
               key="candidate"
               identifier="candidate"
               coordinate={candidate}
               title="New plant position"
-              centerOffset={PIN_CENTER_OFFSET}
-              anchor={PIN_ANCHOR}
-              stopPropagation
-            >
-              <Image
-                source={CANDIDATE_PIN_IMAGE}
-                style={PIN_SIZE}
-                fadeDuration={0}
-              />
-            </Marker>
+              image={CANDIDATE_PIN_IMAGE}
+              keepTracking
+            />
           ) : null}
         </MapView>
       </View>
@@ -226,6 +332,14 @@ const OrchardMap = forwardRef<OrchardMapHandle, OrchardMapProps>(
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  pinFrame: {
+    width: PIN_SIZE.width,
+    height: PIN_SIZE.height,
+  },
+  pinImage: {
+    width: PIN_SIZE.width,
+    height: PIN_SIZE.height,
   },
 });
 

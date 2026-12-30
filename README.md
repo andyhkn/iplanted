@@ -14,11 +14,11 @@ iPlanted is a single-screen iPhone app for a home orchard. It stores plants in a
 
 - **Add** places a new plant by tapping the map.
 - **Map / List** (the centred pill at the top) switches between the satellite map and a list of the plants that pass the current filter. The map stays in place under the list, so pan and zoom are kept.
-- **List** sorts the plants with one button that cycles **A-Z**, **Recent** (newest saved first) and **Planted** (newest planted date first, unknown dates last). Each row leads with the common name (or category, or variety) and can add a short seasonal hint such as `(flowering)` or `(flowering, more...)`.
-- **Explore** filters by category, common name, this month or next month, and seasonal activities, then shows only the matching pins or list rows.
+- **List** sorts the plants with one button that cycles **A-Z**, **Added** (newest saved first) and **Planted** (newest planted date first, unknown dates last). Each row leads with the common name (or category, or variety). With a seasonal filter on, a row adds a short tag: `(flowering)` for one matching activity, or `(flowering, more...)` for two or more.
+- **Explore** filters by category, common name (with a search box), this month or next month, and seasonal activities, then shows only the matching pins or list rows. The List header then reads e.g. `3 of 8 plants match apple` or `3 of 8 plants have activities in December`.
 - **More** exports and imports the CSV.
 
-In Map view, the round button at the top left (Locate me) centres the map on your current location. In List view the Sort button sits on the right of the same top row.
+In Map view, the round button at the top left (Locate me) centres the map on your current location. In List view the Sort button sits on the right of the same top row. Both rows sit slightly lower (16 pt under the status bar) to line up with the Apple Maps compass, and the bottom dock sits 24 pt above the home bar to clear the ` Maps` logo and `Legal` link.
 
 Each plant has three independent identification fields: category, common name and variety. At least one is required. The optional planted date is a local calendar date. Pollination type, an Other pollination description, pollination group, rootstock and notes are optional.
 

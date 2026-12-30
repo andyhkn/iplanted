@@ -470,6 +470,97 @@ test('location update keeps the plant fields and changes its position', async ()
   await db.closeAsync();
 });
 
+test('GPS and manual positions keep exact coordinates, source and category through SQLite', async () => {
+  const db = await freshDatabase();
+  const repository = makeRepository(db);
+
+  // GPS create, with an accuracy value.
+  const gps = await repository.createPlant({
+    ...sample,
+    category: 'Fruit',
+    species_common: 'Apple',
+    latitude: -39.6394812,
+    longitude: 176.8390245,
+    accuracy_m: 6.5,
+    location_source: 'gps',
+  });
+  assert.equal(gps.latitude, -39.6394812);
+  assert.equal(gps.longitude, 176.8390245);
+  assert.equal(gps.accuracy_m, 6.5);
+  assert.equal(gps.location_source, 'gps');
+  assert.equal(gps.category, 'Fruit');
+
+  // Manual create, with no accuracy.
+  const manual = await repository.createPlant({
+    ...sample,
+    category: 'Berries',
+    species_common: 'Blueberry',
+    latitude: -36.848461,
+    longitude: 174.763336,
+    accuracy_m: null,
+    location_source: 'manual',
+  });
+  assert.equal(manual.latitude, -36.848461);
+  assert.equal(manual.longitude, 174.763336);
+  assert.equal(manual.accuracy_m, null);
+  assert.equal(manual.location_source, 'manual');
+  assert.equal(manual.category, 'Berries');
+
+  // A GPS move to a manual position clears the accuracy and keeps category.
+  const movedManual = await repository.updatePlantLocation(gps.id, {
+    latitude: -41.2865123,
+    longitude: 174.7762345,
+    accuracy_m: null,
+    location_source: 'manual',
+  });
+  assert.equal(movedManual.latitude, -41.2865123);
+  assert.equal(movedManual.longitude, 174.7762345);
+  assert.equal(movedManual.accuracy_m, null);
+  assert.equal(movedManual.location_source, 'manual');
+  assert.equal(movedManual.category, 'Fruit');
+  assert.equal(movedManual.species_common, 'Apple');
+
+  // A manual move to a GPS position stores the accuracy and source.
+  const movedGps = await repository.updatePlantLocation(manual.id, {
+    latitude: -37.6854911,
+    longitude: 176.1671234,
+    accuracy_m: 4.2,
+    location_source: 'gps',
+  });
+  assert.equal(movedGps.latitude, -37.6854911);
+  assert.equal(movedGps.longitude, 176.1671234);
+  assert.equal(movedGps.accuracy_m, 4.2);
+  assert.equal(movedGps.location_source, 'gps');
+  assert.equal(movedGps.category, 'Berries');
+
+  // Read back from a fresh query, not only the returned record.
+  const all = await repository.getAllPlants();
+  const storedGps = all.find((plant) => plant.id === gps.id);
+  assert.equal(storedGps.latitude, -41.2865123);
+  assert.equal(storedGps.longitude, 174.7762345);
+  assert.equal(storedGps.location_source, 'manual');
+  assert.equal(storedGps.category, 'Fruit');
+  const storedManual = all.find((plant) => plant.id === manual.id);
+  assert.equal(storedManual.latitude, -37.6854911);
+  assert.equal(storedManual.longitude, 176.1671234);
+  assert.equal(storedManual.accuracy_m, 4.2);
+  assert.equal(storedManual.location_source, 'gps');
+  assert.equal(storedManual.category, 'Berries');
+
+  const row = await db.getFirstAsync(
+    'SELECT latitude, longitude, accuracy_m, location_source, category FROM plants WHERE id = ?',
+    [gps.id],
+  );
+  assert.deepEqual({ ...row }, {
+    latitude: -41.2865123,
+    longitude: 174.7762345,
+    accuracy_m: null,
+    location_source: 'manual',
+    category: 'Fruit',
+  });
+  await db.closeAsync();
+});
+
 test('repository rejects invalid input before it reaches SQL', async () => {
   const db = await freshDatabase();
   const repository = makeRepository(db);

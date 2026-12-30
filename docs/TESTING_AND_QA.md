@@ -39,18 +39,18 @@ unique keys and rollback behaviour under test are the same ones the app uses.
 `TZ=Pacific/Auckland` is deliberate. It proves that local calendar dates
 survive the UTC+12 / UTC+13 boundary.
 
-The suite is 109 `test(...)` cases in ten files:
+The suite is 110 `test(...)` cases in ten files:
 
 | File | What it covers |
 | --- | --- |
-| `tests/db.test.cjs` | migrations v1–v4, idempotent `migrate`, CHECK constraints, repository CRUD, activities, cascade delete, `replaceAllPlants` rollback, reopen persistence |
-| `tests/domain.test.cjs` | validation, display labels, pollination, taxonomy counts, activities, `resolveSelectedPlant` |
+| `tests/db.test.cjs` | migrations v1–v4, idempotent `migrate`, CHECK constraints, repository CRUD, activities, cascade delete, `replaceAllPlants` rollback, reopen persistence, exact GPS and manual position round trips |
+| `tests/domain.test.cjs` | validation, display labels, pollination, taxonomy counts, activities, map pin kinds, `resolveSelectedPlant` |
 | `tests/csv.test.cjs` | export header, BOM, CRLF, quoting, formula protection, macrons, filename |
 | `tests/csvImport.test.cjs` | import validation, repair rules, round trips, import rollback |
 | `tests/exploreFilter.test.cjs` | Explore filter logic and the seasonal truth table |
 | `tests/dates.test.cjs` | local date parsing and formatting across the NZ boundary |
 | `tests/starterRegion.test.cjs` | starter map regions and first camera choice |
-| `tests/plantList.test.cjs` | List view titles and brackets, subtitles, match messages for every filter, and the A-Z / Recent / Planted sorts |
+| `tests/plantList.test.cjs` | List view titles and activity tags (`Apple`, `Apple (flowering)`, `Apple (flowering, more...)`), subtitles, match messages for rows 1–9 of the List filter table, and the A-Z / Added / Planted sorts |
 | `tests/migrations.test.cjs` | the non-destructive guard, a populated v4 to v5 upgrade, a failed v5 rollback |
 | `tests/benchmark.test.cjs` | the 1,000-plant timings in section 3.2 |
 
@@ -108,19 +108,19 @@ months for all six activities (`replaceAllPlants`); `getAllPlants()`;
 `parseCsvImport()`; and one `createPlant` on top of 1,000 rows. It prints the
 timings and asserts a loose upper bound so a large regression fails.
 
-Measured on 28 December 2026, inside the cloud Linux workspace: Node v24.22.1,
+Measured on 30 December 2026, inside the cloud Linux workspace: Node v24.22.1,
 linux x64, 2 CPUs, Expo SDK 58, `node:sqlite`, in-memory database.
 
 | Step | Time | Bound in the test |
 | --- | --- | --- |
-| `replaceAllPlants`, 1,000 rows plus 6,000 activity months | 503 ms | 30,000 ms |
-| `getAllPlants` | 51 ms | 10,000 ms |
+| `replaceAllPlants`, 1,000 rows plus 6,000 activity months | 203 ms | 30,000 ms |
+| `getAllPlants` | 17 ms | 10,000 ms |
 | `filterPlants`, category plus activity | 1 ms | 5,000 ms |
-| `getExploreSpeciesOptions` | 11 ms | 5,000 ms |
+| `getExploreSpeciesOptions` | 7 ms | 5,000 ms |
 | `sortPlantsForList`, 1,000 plants, A-Z | 2 ms | 5,000 ms |
-| `getListTitle` + `getListSubtitle`, 1,000 plants | 6 ms | 5,000 ms |
-| `buildPlantsCsv` | 6 ms | 10,000 ms |
-| `parseCsvImport` | 33 ms | 15,000 ms |
+| `getListTitle` + `getListSubtitle`, 1,000 plants | 4 ms | 5,000 ms |
+| `buildPlantsCsv` | 4 ms | 10,000 ms |
+| `parseCsvImport` | 17 ms | 15,000 ms |
 
 These are a shared-machine figure, not a device figure. The bounds are loose on
 purpose: they catch an order-of-magnitude regression, not small drift. Do not
@@ -205,8 +205,15 @@ Journeys to automate:
 5. More: Appearance toggle, Quick guide, FAQs, About, Backup and restore (with a
    fixture CSV), and the plant count wording.
 6. Map / List toggle and sort: Map to List, Add from List returning to List,
-   Detail back label `List`, the A-Z / Recent / Planted sort cycle, Explore
-   opened from List (`Show plants`, `Back to list`) and the match message.
+   Detail back label `List`, the A-Z / Added / Planted sort cycle, Explore
+   opened from List (`Show plants`, `Back to list`, common name search box)
+   and the match message.
+
+Flows 02, 03 and 06 also assert `New plant position` while a candidate pin is
+shown (placing and adjusting) and the saved pin's `accessibilityLabel` on the
+map before they tap it. Those assertions cover the Fabric pin rendering fix in
+`src/components/iPlanted.tsx` (a plain View wrapper and `tracksViewChanges`
+stopped after load).
 
 Maestro is a **pre-release gate**, not a per-PR gate. It needs a native build, so
 it runs before a TestFlight build, not on every commit.
@@ -268,6 +275,11 @@ propose a new baseline with a reason, never overwrite one to make a check pass.
   migration. The pattern is proven; the first real v5 must still be reviewed.
 - The 1,000-plant figures are desktop figures. No device rendering benchmark
   exists (section 3.4) because there is no development build.
+- Map pins carry a Fabric workaround: the pin image sits in a non-collapsable
+  View inside the Marker, `tracksViewChanges` starts true, turns true again when
+  the sprite changes, and turns false one animation frame after `onLoad` (or
+  after a 400 ms fallback). The moving candidate pin keeps tracking. Check pins
+  on a real phone before each release.
 - No component or state-machine coverage: `App.tsx`, `PlantFormModal`,
   `ExploreModal`, `SettingsModal` and `PlantListView` have no automated tests.
   The `jest-expo` plus RNTL check passed, but the owner chose not to adopt the

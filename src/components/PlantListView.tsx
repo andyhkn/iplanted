@@ -75,11 +75,13 @@ export default function PlantListView(props: PlantListViewProps) {
   );
 
   // Clear the top toggle row and the bottom dock, plus the filter pill when
-  // one is shown above the dock.
-  const topPadding = insets.top + 46 + spacing[24];
+  // one is shown above the dock. These follow the topStack paddingTop
+  // (insets.top + spacing[16]) and the dockStack bottom (insets.bottom +
+  // spacing[24]) so the first and last rows stay unobstructed.
+  const topPadding = insets.top + spacing[16] + 38 + spacing[24];
   const bottomPadding =
     insets.bottom +
-    spacing[8] +
+    spacing[24] +
     spacing[12] * 2 +
     56 +
     spacing[16] +
@@ -187,6 +189,9 @@ export default function PlantListView(props: PlantListViewProps) {
                     source={getCategoryPinImage(item.category)}
                     style={styles.pinImage}
                     resizeMode="contain"
+                    fadeDuration={0}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no"
                   />
                 </View>
                 <View style={styles.rowText}>
@@ -272,6 +277,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.control,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   pinImage: {
     width: 24,
@@ -279,6 +285,8 @@ const styles = StyleSheet.create({
   },
   rowText: {
     flex: 1,
+    minWidth: 0,
+    flexShrink: 1,
     gap: spacing[4],
   },
   rowTitle: {

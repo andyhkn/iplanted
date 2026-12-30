@@ -45,9 +45,9 @@ import {
 import { ACTIVITY_SYMBOLS } from './activitySymbols';
 import Button from './ui/Button';
 import Card from './ui/Card';
-import ListRow from './ui/ListRow';
 import ModalHeader from './ui/ModalHeader';
 import ModalScreen from './ui/ModalScreen';
+import SearchablePicker from './SearchablePicker';
 import SectionHeader from './ui/SectionHeader';
 import SelectField from './ui/SelectField';
 
@@ -178,74 +178,17 @@ export default function ExploreModal(props: ExploreModalProps) {
   if (speciesOpen) {
     return (
       <ModalScreen onRequestClose={onClose}>
-        <ModalHeader title="Common name" onBack={() => setSpeciesOpen(false)} />
-        <ScrollView
-          contentContainerStyle={[
-            styles.speciesList,
-            { paddingBottom: insets.bottom + spacing[32] },
-          ]}
-        >
-          <Card>
-            <ListRow
-              selected={draft.speciesCommon === null}
-              last={speciesOptions.length === 0}
-              accessibilityState={{ selected: draft.speciesCommon === null }}
-              onPress={() => chooseSpecies(null)}
-            >
-              <Text
-                style={[styles.speciesRowText, { color: colors.textPrimary }]}
-              >
-                All
-              </Text>
-              {draft.speciesCommon === null ? (
-                <SymbolView
-                  name="checkmark"
-                  size={17}
-                  weight="semibold"
-                  tintColor={colors.primary}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no"
-                />
-              ) : null}
-            </ListRow>
-            {speciesOptions.map((option, index) => {
-              const selected =
-                draft.speciesCommon !== null &&
-                draft.speciesCommon.toLowerCase() === option.toLowerCase();
-              const isLast = index === speciesOptions.length - 1;
-              return (
-                <ListRow
-                  key={option}
-                  last={isLast}
-                  selected={selected}
-                  accessibilityState={{ selected }}
-                  onPress={() => chooseSpecies(option)}
-                >
-                  <Text
-                    style={[styles.speciesRowText, { color: colors.textPrimary }]}
-                  >
-                    {option}
-                  </Text>
-                  {selected ? (
-                    <SymbolView
-                      name="checkmark"
-                      size={17}
-                      weight="semibold"
-                      tintColor={colors.primary}
-                      accessibilityElementsHidden
-                      importantForAccessibility="no"
-                    />
-                  ) : null}
-                </ListRow>
-              );
-            })}
-          </Card>
-          {speciesOptions.length === 0 ? (
-            <Text style={[styles.empty, { color: colors.textMuted }]}>
-              No common names for this category yet.
-            </Text>
-          ) : null}
-        </ScrollView>
+        <SearchablePicker
+          title="Common name"
+          value={draft.speciesCommon}
+          options={speciesOptions}
+          showSearch={true}
+          allowCustom={false}
+          showClear={false}
+          allOptionLabel="All"
+          onSelect={chooseSpecies}
+          onClose={() => setSpeciesOpen(false)}
+        />
       </ModalScreen>
     );
   }
@@ -531,20 +474,6 @@ const styles = StyleSheet.create({
   },
   sectionSpacer: {
     marginTop: spacing[24],
-  },
-  speciesList: {
-    paddingHorizontal: spacing[16],
-    paddingTop: spacing[8],
-  },
-  speciesRowText: {
-    flex: 1,
-    flexShrink: 1,
-    ...typography.body,
-  },
-  empty: {
-    ...typography.footnote,
-    paddingHorizontal: spacing[16],
-    paddingVertical: spacing[12],
   },
   chipWrap: {
     flexDirection: 'row',

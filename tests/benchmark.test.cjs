@@ -18,6 +18,11 @@ const {
 const {
   parseCsvImport,
 } = require('../.test-build/src/features/csvImportFormat.js');
+const {
+  getListSubtitle,
+  getListTitle,
+  sortPlantsForList,
+} = require('../.test-build/src/domain/plantList.js');
 const { openNodeDatabase } = require('./helpers/nodeDatabase.cjs');
 
 // The target orchard size from the release plan.
@@ -32,6 +37,8 @@ const BOUNDS_MS = {
   speciesOptions: 5_000,
   csvExport: 10_000,
   csvImport: 15_000,
+  listSort: 5_000,
+  listMap: 5_000,
 };
 
 // The taxonomy keeps each common name under one category, so the sample data
@@ -152,6 +159,20 @@ test('a 1,000-plant orchard stays usable for the pure and database paths', async
   );
   assert.ok(speciesOptions.result.length >= SPECIES.length);
 
+  const listFilter = createExploreFilter({ monthChoice: 'this' });
+  const listNow = new Date(2026, 11, 24);
+  const listSort = timed('sortPlantsForList (1,000 plants, A-Z)', () =>
+    sortPlantsForList(plants, 'alpha'),
+  );
+  const listMap = timed('getListTitle + getListSubtitle (1,000 plants)', () =>
+    plants.map((plant) => ({
+      title: getListTitle(plant, listFilter, listNow),
+      subtitle: getListSubtitle(plant),
+    })),
+  );
+  assert.equal(listSort.result.length, PLANT_COUNT);
+  assert.equal(listMap.result.length, PLANT_COUNT);
+
   const csvExport = timed('buildPlantsCsv', () => buildPlantsCsv(plants));
   const csv = csvExport.result;
   assert.equal(csv.split('\r\n').length >= PLANT_COUNT, true);
@@ -167,12 +188,23 @@ test('a 1,000-plant orchard stays usable for the pure and database paths', async
   assert.equal(csvImport.result.ok, true, JSON.stringify(csvImport.result));
   assert.equal(csvImport.result.plants.length, PLANT_COUNT);
 
-  report([insert, getAll, filter, speciesOptions, csvExport, csvImport]);
+  report([
+    insert,
+    getAll,
+    filter,
+    speciesOptions,
+    listSort,
+    listMap,
+    csvExport,
+    csvImport,
+  ]);
 
   within('replaceAllPlants', insert.elapsed, BOUNDS_MS.insert);
   within('getAllPlants', getAll.elapsed, BOUNDS_MS.getAll);
   within('filterPlants', filter.elapsed, BOUNDS_MS.filter);
   within('getExploreSpeciesOptions', speciesOptions.elapsed, BOUNDS_MS.speciesOptions);
+  within('sortPlantsForList', listSort.elapsed, BOUNDS_MS.listSort);
+  within('getListTitle + getListSubtitle', listMap.elapsed, BOUNDS_MS.listMap);
   within('buildPlantsCsv', csvExport.elapsed, BOUNDS_MS.csvExport);
   within('parseCsvImport', csvImport.elapsed, BOUNDS_MS.csvImport);
 

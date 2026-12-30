@@ -25,6 +25,8 @@ import SectionHeader from './ui/SectionHeader';
 
 export interface PlantDetailModalProps {
   plant: PlantRecord | null;
+  /** Label on the back action: "Map" or "List". */
+  backLabel?: string;
   onClose: () => void;
   onEdit: (plantId: string) => void;
   onAdjustLocation: (plantId: string) => void;
@@ -42,14 +44,15 @@ function isEarthActivity(type: string): boolean {
  * never squeezes the content.
  */
 export default function PlantDetailModal(props: PlantDetailModalProps) {
-  const { plant, onClose, onEdit, onAdjustLocation, onDelete } = props;
+  const { plant, backLabel = 'Map', onClose, onEdit, onAdjustLocation, onDelete } =
+    props;
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
 
   if (plant === null) {
     return (
       <ModalScreen onRequestClose={onClose} topSpacing={spacing[8]}>
-        <ModalHeader title="" onBack={onClose} backLabel="Map" />
+        <ModalHeader title="" onBack={onClose} backLabel={backLabel} />
       </ModalScreen>
     );
   }
@@ -114,7 +117,7 @@ export default function PlantDetailModal(props: PlantDetailModalProps) {
       <ModalHeader
         title=""
         onBack={onClose}
-        backLabel="Map"
+        backLabel={backLabel}
         rightLabel="Edit"
         onRight={() => onEdit(plant.id)}
       />

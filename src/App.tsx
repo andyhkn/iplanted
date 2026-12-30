@@ -22,6 +22,7 @@ import OrchardMap, {
 import PlacementControls from './components/PlacementControls';
 import PlantDetailModal from './components/PlantDetailModal';
 import PlantNameCard from './components/PlantNameCard';
+import PlantListView from './components/PlantListView';
 import ExploreModal from './components/ExploreModal';
 import QuickGuideView from './components/QuickGuideView';
 import SettingsModal from './components/SettingsModal';
@@ -60,6 +61,7 @@ import {
   MONTH_SHORT_LABELS,
 } from './domain/activities';
 import { getInitialMapRegion } from './domain/starterRegion';
+import type { ListSortMode } from './domain/plantList';
 import {
   loadQuickGuideSeen,
   saveQuickGuideSeen,
@@ -92,6 +94,12 @@ type UiState =
   | { kind: 'settings' }
   | { kind: 'quickGuide' }
   | { kind: 'designPreview' };
+
+const SORT_LABELS: Record<ListSortMode, string> = {
+  alpha: 'A-Z',
+  recent: 'Recent',
+  planted: 'Planted',
+};
 
 type BootState =
   | { kind: 'loading' }
@@ -162,7 +170,7 @@ function OrchardScreen({
   const theme = useTheme();
   const { colors, overlay } = theme;
   const styles = useThemedStyles(createStyles);
-  const { isAccessibilityText } = useTextScale();
+  const { isAccessibilityText, isLargeText, isXXLText } = useTextScale();
   const mapRef = useRef<OrchardMapHandle | null>(null);
   const gpsRequestId = useRef(0);
 
@@ -188,10 +196,42 @@ function OrchardScreen({
   // Mirrors selectedPlantId, so a fast second tap on a pin sees the current
   // selection before React has re-rendered.
   const selectedPlantIdRef = useRef<string | null>(null);
+  const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
+  const [listSortMode, setListSortMode] = useState<ListSortMode>('alpha');
+  // Where Add started, so Cancel and Save return to the same view.
+  const addReturnViewRef = useRef<'map' | 'list'>('map');
 
   function selectPlant(plantId: string | null) {
     selectedPlantIdRef.current = plantId;
     setSelectedPlantId(plantId);
+  }
+
+  function handleShowMap() {
+    if (viewMode === 'map') {
+      return;
+    }
+    selectPlant(null);
+    setViewMode('map');
+  }
+
+  function handleShowList() {
+    if (viewMode === 'list') {
+      return;
+    }
+    // The name card never floats over the list, and the list opens A-Z.
+    selectPlant(null);
+    setListSortMode('alpha');
+    setViewMode('list');
+  }
+
+  function handleCycleSort() {
+    setListSortMode((current) =>
+      current === 'alpha' ? 'recent' : current === 'recent' ? 'planted' : 'alpha',
+    );
+  }
+
+  function handleOpenPlantFromList(plantId: string) {
+    setUi({ kind: 'viewing', plantId });
   }
 
   // Cold-start location. Separate from gpsRequestId and isLocating, so it
@@ -371,6 +411,7 @@ function OrchardScreen({
   }
 
   function handleAddPlacing() {
+    addReturnViewRef.current = viewMode;
     cancelPendingGps();
     selectPlant(null);
     setNotice(null);
@@ -407,6 +448,7 @@ function OrchardScreen({
 
   function handleCancelPlacing() {
     cancelPendingGps();
+    setViewMode(addReturnViewRef.current);
     setUi({ kind: 'idle' });
   }
 
@@ -448,6 +490,7 @@ function OrchardScreen({
       if (filterCleared) {
         setExploreFilter(createExploreFilter());
       }
+      setViewMode(addReturnViewRef.current);
       setUi({ kind: 'idle' });
       setNotice(
         filterCleared
@@ -835,6 +878,178 @@ function OrchardScreen({
     );
   }
 
+  const isList = viewMode === 'list';
+
+  function locateButton() {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Locate me on the map"
+        accessibilityState={{ disabled: isLocating, busy: isLocating }}
+        disabled={isLocating}
+        onPress={() => void handleLocateMe()}
+        style={({ pressed }) => [
+          styles.locateButton,
+          (pressed || isLocating) && styles.pressed,
+        ]}
+      >
+        {isLocating ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : (
+          <SymbolView
+            name="location.fill"
+            size={20}
+            tintColor={colors.primary}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          />
+        )}
+      </Pressable>
+    );
+  }
+
+  function viewToggle() {
+    return (
+      <View
+        style={[
+          styles.viewToggle,
+          {
+            backgroundColor: isList ? colors.surfaceTrack : colors.idleDockBg,
+            borderColor: isList ? colors.borderHairline : colors.idleDockBorder,
+            shadowColor: overlay.shadow,
+          },
+          !isList && styles.mapChromeShadow,
+        ]}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: !isList }}
+          onPress={handleShowMap}
+          hitSlop={{ top: spacing[4], bottom: spacing[4] }}
+          style={({ pressed }) => [
+            styles.viewToggleSegment,
+            !isList && { backgroundColor: colors.segActive },
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.viewToggleLabel,
+              { color: !isList ? colors.textHeading : colors.textSecondary },
+            ]}
+          >
+            Map
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: isList }}
+          onPress={handleShowList}
+          hitSlop={{ top: spacing[4], bottom: spacing[4] }}
+          style={({ pressed }) => [
+            styles.viewToggleSegment,
+            isList && { backgroundColor: colors.segActive },
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.viewToggleLabel,
+              { color: isList ? colors.textHeading : colors.textSecondary },
+            ]}
+          >
+            List
+          </Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  function sortButton() {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Sort: ${SORT_LABELS[listSortMode]}`}
+        accessibilityHint="Changes the list order"
+        onPress={handleCycleSort}
+        style={({ pressed }) => [
+          styles.sortButton,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.borderHairline,
+            shadowColor: overlay.shadow,
+          },
+          pressed && styles.pressed,
+        ]}
+      >
+        <SymbolView
+          name="arrow.up.arrow.down"
+          size={13}
+          weight="semibold"
+          tintColor={colors.primary}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        />
+        <Text
+          numberOfLines={1}
+          style={[styles.sortLabel, { color: colors.primary }]}
+        >
+          {SORT_LABELS[listSortMode]}
+        </Text>
+      </Pressable>
+    );
+  }
+
+  function renderTopRow() {
+    if (isList && isXXLText) {
+      // Extreme text: the sort button wraps beneath the toggle.
+      return (
+        <View style={styles.topColumn} pointerEvents="box-none">
+          <View style={styles.topRowStart} pointerEvents="box-none">
+            {viewToggle()}
+          </View>
+          <View style={styles.sortBelow} pointerEvents="box-none">
+            {sortButton()}
+          </View>
+        </View>
+      );
+    }
+    if (isLargeText) {
+      // Enlarged text: no empty spacer, so both controls stay on one row.
+      return (
+        <View style={styles.topRowStart} pointerEvents="box-none">
+          {isList ? viewToggle() : locateButton()}
+          {isList ? (
+            <View style={styles.topSpacer} pointerEvents="none" />
+          ) : (
+            viewToggle()
+          )}
+          {isList ? (
+            sortButton()
+          ) : (
+            <View style={styles.topSpacer} pointerEvents="none" />
+          )}
+        </View>
+      );
+    }
+    return (
+      <View style={styles.topRow} pointerEvents="box-none">
+        <View style={styles.topSide} pointerEvents="box-none">
+          {isList ? null : locateButton()}
+        </View>
+        {viewToggle()}
+        <View
+          style={[styles.topSide, styles.topSideEnd]}
+          pointerEvents="box-none"
+        >
+          {isList ? sortButton() : null}
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <OrchardMap
@@ -852,35 +1067,22 @@ function OrchardScreen({
         onUserInteract={handleMapInteract}
       />
 
+      {viewMode === 'list' && ui.kind === 'idle' ? (
+        <PlantListView
+          plants={plants}
+          visiblePlants={visiblePlants}
+          filter={exploreFilter}
+          sortMode={listSortMode}
+          onOpenPlant={handleOpenPlantFromList}
+          onClearFilters={handleClearFilter}
+        />
+      ) : null}
+
       <View
         style={[styles.topStack, { paddingTop: insets.top + spacing[8] }]}
         pointerEvents="box-none"
       >
-        {ui.kind === 'idle' ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Locate me on the map"
-            accessibilityState={{ disabled: isLocating, busy: isLocating }}
-            disabled={isLocating}
-            onPress={() => void handleLocateMe()}
-            style={({ pressed }) => [
-              styles.locateButton,
-              (pressed || isLocating) && styles.pressed,
-            ]}
-          >
-            {isLocating ? (
-              <ActivityIndicator color={colors.primary} />
-            ) : (
-              <SymbolView
-                name="location.fill"
-                size={20}
-                tintColor={colors.primary}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              />
-            )}
-          </Pressable>
-        ) : null}
+        {ui.kind === 'idle' ? renderTopRow() : null}
 
         <View style={styles.topBanners} pointerEvents="box-none">
           {placingMode ? placementPill() : null}
@@ -891,7 +1093,10 @@ function OrchardScreen({
             </View>
           ) : null}
 
-          {plants.length === 0 && ui.kind === 'idle' && notice === null ? (
+          {plants.length === 0 &&
+          ui.kind === 'idle' &&
+          notice === null &&
+          viewMode === 'map' ? (
             <View style={styles.notice} pointerEvents="none">
               <Text style={styles.noticeText}>
                 No plants yet — tap Add to place your first plant
@@ -971,6 +1176,7 @@ function OrchardScreen({
 
       {ui.kind === 'exploring' ? (
         <ExploreModal
+          activeView={viewMode}
           filter={exploreFilter}
           plants={plants}
           onApply={handleApplyExploreFilter}
@@ -1006,6 +1212,7 @@ function OrchardScreen({
       {ui.kind === 'viewing' && viewingPlant !== null ? (
         <PlantDetailModal
           plant={viewingPlant}
+          backLabel={viewMode === 'list' ? 'List' : 'Map'}
           onClose={handleCloseDetail}
           onEdit={handleEditPlant}
           onAdjustLocation={handleAdjustLocation}
@@ -1015,15 +1222,13 @@ function OrchardScreen({
 
       <StatusBar
         style={
-          ui.kind === 'viewing' ||
-          ui.kind === 'creating' ||
-          ui.kind === 'editing' ||
-          ui.kind === 'exploring' ||
-          ui.kind === 'settings' ||
-          ui.kind === 'quickGuide' ||
-          ui.kind === 'designPreview'
+          ui.kind === 'idle' && viewMode === 'list'
             ? theme.statusBarStyle
-            : 'light'
+            : ui.kind === 'idle' ||
+                ui.kind === 'placing' ||
+                ui.kind === 'adjusting'
+              ? 'light'
+              : theme.statusBarStyle
         }
       />
     </View>
@@ -1135,15 +1340,83 @@ function createStyles(theme: Theme) {
       top: 0,
       left: 0,
       right: 0,
-      flexDirection: 'row',
-      alignItems: 'flex-start',
       gap: spacing[8],
       paddingLeft: spacing[16],
       paddingRight: spacing[16],
     },
-    topBanners: {
-      flex: 1,
+    topRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
       gap: spacing[8],
+    },
+    topRowStart: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing[8],
+    },
+    topColumn: {
+      gap: spacing[8],
+    },
+    topSide: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    topSideEnd: {
+      justifyContent: 'flex-end',
+    },
+    topSpacer: {
+      flex: 1,
+    },
+    sortBelow: {
+      alignItems: 'center',
+    },
+    topBanners: {
+      gap: spacing[8],
+    },
+    mapChromeShadow: {
+      shadowColor: overlay.shadow,
+      shadowOpacity: 0.18,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 3 },
+      elevation: 3,
+    },
+    viewToggle: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      height: 46,
+      borderRadius: radii.pill,
+      borderWidth: StyleSheet.hairlineWidth,
+      padding: spacing[4],
+      gap: spacing[4],
+    },
+    viewToggleSegment: {
+      minHeight: 38,
+      minWidth: 58,
+      paddingHorizontal: spacing[12],
+      borderRadius: radii.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    viewToggleLabel: {
+      ...typography.subheadStrong,
+    },
+    sortButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing[4],
+      height: 46,
+      paddingHorizontal: spacing[12],
+      borderRadius: radii.pill,
+      borderWidth: StyleSheet.hairlineWidth,
+      shadowOpacity: 0.12,
+      shadowRadius: 4,
+      shadowOffset: { width: 0, height: 2 },
+      elevation: 2,
+    },
+    sortLabel: {
+      ...typography.footnoteStrong,
     },
     locateButton: {
       width: 46,

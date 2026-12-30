@@ -1,0 +1,64 @@
+# Map / List toggle, the three-state Sort button and List wording in Explore.
+appId: nz.placeholder.iPlanted
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Welcome to iPlanted"
+- tapOn: "Get started"
+
+# Map view opens first, with the locate button on the left.
+- assertVisible: "Map"
+- assertVisible: "Locate me on the map"
+- tapOn: "List"
+- assertVisible: "No plants yet"
+- assertNotVisible: "Locate me on the map"
+
+# Add from List: place, save, and return to the List view with the notice.
+- tapOn: "Add a plant"
+- tapOn:
+    point: "50%,45%"
+- tapOn: "Continue"
+- tapOn: "Category"
+- tapOn: "Fruit"
+- tapOn: "Common name"
+- tapOn: "Apple"
+- tapOn: "Save"
+- assertVisible: "Plant saved."
+- assertVisible: "1 plant"
+- assertVisible: "Apple"
+
+# Open Detail from List: the back label says List.
+- tapOn: "Apple"
+- assertVisible: "Adjust location"
+- assertVisible: "List"
+- tapOn: "List"
+
+# The Sort button cycles A-Z, Recent, Planted, then back to A-Z.
+- assertVisible: "Sort: A-Z"
+- tapOn: "Sort: A-Z"
+- assertVisible: "Sort: Recent"
+- tapOn: "Sort: Recent"
+- assertVisible: "Sort: Planted"
+- tapOn: "Sort: Planted"
+- assertVisible: "Sort: A-Z"
+
+# Explore from List: List wording, then the match line in the List header.
+- tapOn: "Explore plants"
+- assertVisible: "Explore"
+- assertVisible: "1 plant"
+- tapOn: "Fruit"
+- tapOn: "Filter by common name"
+- tapOn: "Apple"
+- tapOn: "Harvest"
+- assertVisible: "Show plants"
+- tapOn: "Show plants"
+- assertVisible: "1 of 1 plant match apple"
+- assertVisible: "Clear filters"
+
+# Clear the filter and return to the plain list.
+- tapOn: "Clear filters"
+- assertVisible: "1 plant"
+
+# Back to Map: the map stayed mounted, so the locate button is back.
+- tapOn: "Map"
+- assertVisible: "Locate me on the map"
